@@ -786,3 +786,39 @@ export function ensureBudgetQuestion(text: string, ctx: ToolContext, userText: s
   if (!detailsDone) return text;
   return `${text.trim()}\n\n**${BUDGET_Q[ctx.replyLang ?? ctx.lang]}**`;
 }
+
+const NEXT_Q = {
+  timeline: { es: "¿En qué plazo te gustaría comprar?", en: "When would you like to buy?", fr: "Dans quel délai aimerais-tu acheter ?" },
+  payment: { es: "¿Cómo piensas pagarla: al contado o con financiamiento?", en: "How do you plan to pay: cash or financing?", fr: "Comment penses-tu payer : comptant ou avec un financement ?" },
+  usage: { es: "¿La quieres para vivir, para vacacionar o como inversión?", en: "Is it to live in, for vacations or as an investment?", fr: "C'est pour y vivre, pour les vacances ou comme investissement ?" },
+  contact: {
+    es: "Para que Elvyn te envíe las opciones y te dé seguimiento, ¿me compartes tu nombre, tu WhatsApp y tu correo?",
+    en: "So Elvyn can send you the options and follow up, could you share your name, WhatsApp and email?",
+    fr: "Pour qu'Elvyn t'envoie les options et assure le suivi, peux-tu me donner ton nom, ton WhatsApp et ton e-mail ?",
+  },
+} as const;
+const SAID = {
+  timeline: /(?<![\p{L}])(mes(es)?|años?|semanas?|months?|years?|weeks?|mois|ans?|ahora|ya mismo|inmediat\p{L}*|pronto|asap|right away|tout de suite)(?![\p{L}])/iu,
+  payment: /(contado|financ\p{L}*|hipotec\p{L}*|cr[eé]dito|pr[eé]stamo|cash|mortgage|loan|comptant|cr[eé]dit)/iu,
+  usage: /(vivir|vacacion\p{L}*|invers\p{L}*|invertir|alquil\p{L}*|rentar|live|vacation|holiday|invest\p{L}*|rent|vivre|vacances|investiss\p{L}*|louer)/iu,
+};
+
+/**
+ * Elvyn's rule: showing properties never ends the data collection. When listings were already shown
+ * and the reply asks nothing, the site adds the next missing question of the client profile.
+ */
+export function ensureNextQuestion(text: string, ctx: ToolContext, userText: string): string {
+  if (!text || text.includes("?") || ctx.handoff?.status === "sent") return text;
+  const p = ctx.profile;
+  if (p.intent === "sell" || p.intent === "rent") return text;
+  const shown = ctx.cards.length > 0 || (ctx.seenBefore?.size ?? 0) > 0;
+  if (!shown || !(p.budget_max || p.budget_min)) return text;
+  const lang = ctx.replyLang ?? ctx.lang;
+  const said = (k: keyof typeof SAID) => SAID[k].test(userText);
+  let next: keyof typeof NEXT_Q | null = null;
+  if (!p.timeline && !said("timeline")) next = "timeline";
+  else if (!p.payment_method && !said("payment")) next = "payment";
+  else if (!p.usage && !said("usage")) next = "usage";
+  else if (!(p.full_name && (p.whatsapp || p.email))) next = "contact";
+  return next ? `${text.trim()}\n\n**${NEXT_Q[next][lang]}**` : text;
+}

@@ -6,7 +6,7 @@ import type { Lang } from "@/i18n/config";
 import { log } from "@/lib/log";
 import { systemPrompt } from "./prompt";
 import { syncChatProfile } from "@/lib/crm/chat-profile";
-import { correctFalseClaims, ensureBudgetQuestion, listingsAllowed, PROPERTY_TALK, typesFromText, visitorLang, ensureCards, ensureHandoff, executeTool, TOOL_DEFINITIONS, type ToolContext } from "./tools";
+import { correctFalseClaims, ensureBudgetQuestion, ensureNextQuestion, listingsAllowed, PROPERTY_TALK, typesFromText, visitorLang, ensureCards, ensureHandoff, executeTool, TOOL_DEFINITIONS, type ToolContext } from "./tools";
 import { recordUsage } from "./usage";
 import { loadTranscript, saveTurn, type ChatSessionState } from "./store";
 import type { PageContext, TurnResult } from "./agent";
@@ -174,6 +174,7 @@ export async function runTurnOpenAI(
     ensureHandoff(userText, ctx);
     const original = text;
     text = ensureBudgetQuestion(text, ctx, userText, previousReply ?? "");
+    text = ensureNextQuestion(text, ctx, userText);
     const corrected = correctFalseClaims(text, ctx, JSON.stringify(ctx.handoff) !== handoffBefore && ctx.handoff?.status === "proposed");
     if (corrected !== original) {
       // Keep the final wording in the history too (no repeated false claim, no repeated budget question).

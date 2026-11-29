@@ -336,3 +336,18 @@ describe("false claim notice", () => {
     expect(correctFalseClaims("He enviado tu solicitud a Elvyn.", ctx("visit"))).toMatch(/visita quedará pendiente/);
   });
 });
+
+describe("funnel: data collection after properties", () => {
+  it("adds the next missing profile question when the reply asks nothing", async () => {
+    const { ensureNextQuestion } = await import("@/lib/ai/tools");
+    const ctx = (profile: Record<string, unknown>, seen = ["a"]) => ({ lang: "es" as const, pageSlug: null, profile, seenSlugs: new Set<string>(), seenBefore: new Set(seen), handoff: null, cards: [], executed: new Map() }) as any;
+    const b = { budget_max: 400000 };
+    expect(ensureNextQuestion("Buena elección.", ctx(b), "Me gusta la primera")).toMatch(/¿En qué plazo/);
+    expect(ensureNextQuestion("Perfecto.", ctx(b), "En unos 6 meses")).toMatch(/al contado o con financiamiento\?/);
+    expect(ensureNextQuestion("Perfecto.", ctx({ ...b, timeline: "6 meses", payment_method: "contado", usage: "vivir" }), "para vivir")).toMatch(/tu nombre, tu WhatsApp y tu correo\?/);
+    // never when the reply already asks something, before listings, or once everything is known
+    expect(ensureNextQuestion("¿Prefieres visita o videollamada?", ctx(b), "ok")).toBe("¿Prefieres visita o videollamada?");
+    expect(ensureNextQuestion("Ok.", ctx(b, []), "ok")).toBe("Ok.");
+    expect(ensureNextQuestion("Ok.", ctx({ ...b, timeline: "x", payment_method: "y", usage: "z", full_name: "Ana", email: "a@b.co" }), "ok")).toBe("Ok.");
+  });
+});
