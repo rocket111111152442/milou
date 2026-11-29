@@ -259,6 +259,26 @@ export async function evaluate(
       : { id: ctx.ruleId, active: false, confirmed: false, matches: false, withinDailyLimit: false, allowedExceptions: [], templateApproved: null };
   }
 
+  // Les déclencheurs de l'automatisation générale doivent aussi passer par les mêmes contrôles.
+  if (!ctx.ruleId && ctx.trigger) {
+    const [msg] = await db().select().from(schema.messages).where(and(eq(schema.messages.id, ctx.trigger.messageId), eq(schema.messages.userId, actor.userId)));
+    if (msg) {
+      const [reply] = await db().select({ id: schema.messages.id }).from(schema.messages).where(and(
+        eq(schema.messages.connectionId, msg.connectionId),
+        eq(schema.messages.providerThreadId, msg.providerThreadId),
+        eq(schema.messages.isSent, true),
+        gte(schema.messages.receivedAt, msg.receivedAt),
+      )).limit(1);
+      exceptions = detectExceptions({
+        subject: msg.subject,
+        text: ctx.trigger.text,
+        hasAttachments: msg.hasAttachments,
+        ccCount: msg.ccList.filter((c) => c.email !== conn?.accountEmail).length,
+        alreadyReplied: Boolean(reply) && (kind === "email.reply" || kind === "email.send"),
+      });
+    }
+  }
+
   // Agenda.
   let calendar: PolicyInput["calendar"] = null;
   if ((kind === "calendar.create" || (kind === "calendar.update" && params.start)) && params.start && params.end) {

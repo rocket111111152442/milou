@@ -287,7 +287,7 @@ export function ProfilePage() {
       </Card>
       <Card title="Ce que l’assistant peut faire seul" collapsible>
         <div className="card-body stack-12">
-          <p className="small muted">Une règle confirmée est nécessaire. En cas d’exception, l’assistant attend votre validation.</p>
+          <p className="small muted">Le mode automatique peut traiter les messages pendant votre absence. Les réponses e-mail automatiques sont réservées aux demandes simples et clairement couvertes par la fiche de l’entreprise. Les cas sensibles ou incertains restent à valider.</p>
           <AutonomyEditor value={q.data.autonomy} onChange={(v) => setAut.mutate(v)} />
         </div>
       </Card>

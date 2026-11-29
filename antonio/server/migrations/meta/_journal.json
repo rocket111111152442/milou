@@ -61,8 +61,15 @@
     {
       "idx": 8,
       "version": "7",
-      "when": 1795963000000,
-      "tag": "0008_app_integrations",
+      "when": 1795970000000,
+      "tag": "0008_business_knowledge",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795971000000,
+      "tag": "0009_app_integrations",
       "breakpoints": true
     }
   ]

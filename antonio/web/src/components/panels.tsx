@@ -178,7 +178,7 @@ export function DayTimeline({ events, slots, startHour = 8, endHour = 19 }: { ev
     return ((d.getHours() + d.getMinutes() / 60 - startHour) * 48);
   };
   return (
-    <div className="timeline" style={{ height: (endHour - startHour) * 48 + 8 }}>
+    <div className="day-timeline" style={{ height: (endHour - startHour) * 48 + 8 }}>
       {hours.map((h) => (
         <div className="hour" key={h} style={{ position: "absolute", top: (h - startHour) * 48, left: 0, right: 0 }}>
           <span>{String(h).padStart(2, "0")}:00</span>
@@ -376,10 +376,10 @@ function ActionsCard({ ids, title, compact, onClose }: { ids: string[]; title: s
 
 const SECTION_TITLES: [keyof BriefingDTO["sections"], string, string][] = [
   ["importantMessages", "Messages importants", "Observé"],
-  ["actionsDone", "Actions réellement accomplies", "Fait"],
-  ["toValidate", "En attente de votre décision", "En attente"],
+  ["actionsDone", "Fait (envoyé, créé, programmé)", "Fait"],
+  ["toValidate", "Important · à valider", "En attente"],
   ["agenda", "Rendez-vous et échéances", "Observé"],
-  ["priorities", "Priorités proposées", "Recommandation"],
+  ["priorities", "À faire ensuite", "Recommandation"],
   ["errors", "Erreurs et connexions à rétablir", "À régler"],
 ];
 
