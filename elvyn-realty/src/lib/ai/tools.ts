@@ -413,7 +413,7 @@ export async function executeTool(name: string, rawInput: unknown, ctx: ToolCont
               status: "held_until_budget",
               available_matches: matches.length,
               instruction:
-                "Do not show or describe listings yet (Elvyn's method). If there are matches, you may say we have options. Ask the next funnel question: the type-specific details if not asked yet, otherwise the exact budget question. If there are 0 matches, follow the 'catalogue has nothing' path.",
+                "Do not show or describe listings yet (Elvyn's method). If there are matches, you may say we have options; if there are 0, say Elvyn will look for options through his network. Then ask the next funnel question, in this order: first the type-specific details of step 2 (if not asked yet in this conversation), and only after that the exact budget question.",
             }),
           };
         }
@@ -446,7 +446,10 @@ export async function executeTool(name: string, rawInput: unknown, ctx: ToolCont
             if (!ctx.alternatives) ctx.alternatives = { change: best.change, slugs: alt.map((l) => l.slug) };
             result.closest_alternatives = { change: best.change, listings: alt.map((l) => compact(l, ctx.lang)) };
           }
-          result.instruction = "No exact match: the closest_alternatives are shown to the visitor as cards automatically. Present them positively, say clearly how they differ, and end with a proposal.";
+          result.instruction =
+            i.location && best?.change === "any location"
+              ? "Nothing published in the visitor's area: follow the 'catalogue has nothing' path (step 6). Say Elvyn will look for options there through his network, mention the closest_alternatives (shown as cards) only briefly as a bonus, do not ask the visitor to choose another area, and continue the pre-qualification with the next question."
+              : "No exact match: the closest_alternatives are shown to the visitor as cards automatically. Present them positively, say clearly how they differ, and end with a proposal.";
         }
         return { content: JSON.stringify(result) };
       }
