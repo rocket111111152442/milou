@@ -6,7 +6,7 @@ import { actorOf } from "../app.js";
 import { config, providerConfigured, apiPublicUrl } from "../config.js";
 import { db, schema } from "../db/client.js";
 import { allDescriptors } from "../connectors/registry.js";
-import { completeOAuth, disconnect, getOwnedConnection, startOAuth, syncConnection, toConnectionDTO } from "../connectors/service.js";
+import { completeOAuth, connectMailbox, disconnect, getOwnedConnection, startOAuth, syncConnection, toConnectionDTO } from "../connectors/service.js";
 import { createDemoConnection } from "../connectors/demo/seed.js";
 import { enqueue, JOBS } from "../jobs/queue.js";
 
@@ -57,6 +57,23 @@ export async function connectionRoutes(app: FastifyInstance) {
       back.searchParams.set("error", (e as Error).message);
     }
     return reply.redirect(back.toString());
+  });
+
+  app.post("/api/connections/mailbox", { config: { rateLimit: { max: 8, timeWindow: "5 minutes" } } }, async (req) => {
+    const body = z
+      .object({
+        email: z.string().trim().email().max(200),
+        password: z.string().min(1).max(500),
+        preset: z.string().max(30).default("hostinger"),
+        username: z.string().max(200).optional(),
+        imapHost: z.string().trim().max(200).regex(/^[a-z0-9.-]+$/i).optional(),
+        imapPort: z.number().int().min(1).max(65535).optional(),
+        smtpHost: z.string().trim().max(200).regex(/^[a-z0-9.-]+$/i).optional(),
+        smtpPort: z.number().int().min(1).max(65535).optional(),
+      })
+      .parse(req.body);
+    const conn = await connectMailbox(actorOf(req), body);
+    return { connection: toConnectionDTO(conn) };
   });
 
   app.post("/api/connections/demo", async (req) => {

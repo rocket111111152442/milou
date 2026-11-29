@@ -163,7 +163,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   "calendar.write": "Création et modification de rendez-vous",
 };
 
-export type ProviderId = "google" | "microsoft" | "demo";
+export type ProviderId = "google" | "microsoft" | "demo" | "imap";
 export type ConnectionStatus = "active" | "expired" | "error" | "revoked";
 
 export interface ConnectionDTO {

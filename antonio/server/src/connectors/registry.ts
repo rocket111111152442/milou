@@ -2,12 +2,14 @@ import type { ConnectorDescriptor, ProviderId } from "@antonio/shared";
 import { demoAdapter } from "./demo/adapter.js";
 import { googleAdapter } from "./google/adapter.js";
 import { microsoftAdapter } from "./microsoft/adapter.js";
+import { imapAdapter } from "./imap/adapter.js";
 import type { ProviderAdapter } from "./types.js";
 
 const adapters: Record<ProviderId, ProviderAdapter> = {
   google: googleAdapter,
   microsoft: microsoftAdapter,
   demo: demoAdapter,
+  imap: imapAdapter,
 };
 
 export function adapterFor(provider: string): ProviderAdapter {
@@ -60,5 +62,5 @@ const PLANNED: ConnectorDescriptor[] = [
 ];
 
 export function allDescriptors(): ConnectorDescriptor[] {
-  return [googleAdapter.descriptor(), microsoftAdapter.descriptor(), ...PLANNED];
+  return [googleAdapter.descriptor(), microsoftAdapter.descriptor(), imapAdapter.descriptor(), ...PLANNED];
 }

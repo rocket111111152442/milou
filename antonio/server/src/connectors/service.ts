@@ -9,6 +9,7 @@ import { adapterFor } from "./registry.js";
 import { type ConnectionRow, type EventMeta, type MessageMeta, ProviderError } from "./types.js";
 import { providerConfigured } from "../config.js";
 import { assertPlanUsage } from "../billing/service.js";
+import { MAIL_PRESETS, verifyMailbox, type ImapSettings } from "./imap/adapter.js";
 
 export interface Actor {
   userId: string;
@@ -31,7 +32,7 @@ export function toConnectionDTO(c: ConnectionRow): ConnectionDTO {
   return {
     id: c.id,
     provider: c.provider as ProviderId,
-    providerLabel: adapterFor(c.provider).label,
+    providerLabel: c.provider === "imap" ? (MAIL_PRESETS[String(c.providerSettings?.preset)]?.label ?? "E-mail (IMAP)") : adapterFor(c.provider).label,
     accountEmail: c.accountEmail,
     status: c.status as ConnectionDTO["status"],
     capabilities: c.capabilities as Capability[],
@@ -118,12 +119,73 @@ export async function completeOAuth(provider: "google" | "microsoft", code: stri
 }
 
 // ---------------------------------------------------------------------------
+// Boîtes IMAP / SMTP (Hostinger, OVH, IONOS…)
+// ---------------------------------------------------------------------------
+
+export async function connectMailbox(
+  actor: Actor,
+  input: { email: string; password: string; preset: string; username?: string; imapHost?: string; imapPort?: number; smtpHost?: string; smtpPort?: number },
+) {
+  const email = input.email.trim().toLowerCase();
+  const [existing] = await db()
+    .select()
+    .from(schema.connections)
+    .where(and(eq(schema.connections.userId, actor.userId), eq(schema.connections.provider, "imap"), eq(schema.connections.accountEmail, email)));
+  if (!existing || existing.status === "revoked") await assertPlanUsage(actor.userId, "connection");
+  const preset = MAIL_PRESETS[input.preset];
+  const settings: ImapSettings = {
+    preset: preset ? input.preset : "custom",
+    username: input.username?.trim() || email,
+    imapHost: preset?.imapHost ?? input.imapHost ?? "",
+    imapPort: preset?.imapPort ?? input.imapPort ?? 993,
+    smtpHost: preset?.smtpHost ?? input.smtpHost ?? "",
+    smtpPort: preset?.smtpPort ?? input.smtpPort ?? 465,
+  };
+  if (!settings.imapHost || !settings.smtpHost) throw badRequest("Indiquez les serveurs IMAP et SMTP de votre boîte.");
+  try {
+    await verifyMailbox(settings, input.password);
+  } catch (e) {
+    const kind = e instanceof ProviderError ? e.kind : "unknown";
+    throw new AppError(400, "mailbox_refused", kind === "auth" ? "Adresse ou mot de passe incorrect : le serveur mail a refusé la connexion." : `Connexion au serveur mail impossible : ${(e as Error).message}`);
+  }
+  const values = {
+    orgId: actor.orgId,
+    userId: actor.userId,
+    provider: "imap",
+    accountEmail: email,
+    status: "active",
+    grantedScopes: [] as string[],
+    capabilities: adapterFor("imap").capabilitiesFromScopes([]),
+    accessTokenEnc: encryptSecret(input.password),
+    refreshTokenEnc: null,
+    tokenExpiresAt: null,
+    providerSettings: settings as unknown as Record<string, unknown>,
+    lastError: null,
+    updatedAt: new Date(),
+  };
+  const [connection] = await db()
+    .insert(schema.connections)
+    .values(values)
+    .onConflictDoUpdate({ target: [schema.connections.userId, schema.connections.provider, schema.connections.accountEmail], set: { ...values, syncState: {} } })
+    .returning();
+  await audit("connection.authorized", { orgId: actor.orgId, userId: actor.userId, meta: { provider: "imap", preset: settings.preset, connectionId: connection.id } });
+  await enqueue(JOBS.syncConnection, { connectionId: connection.id });
+  await publish(actor.userId, { type: "connection.changed", connectionId: connection.id });
+  return connection;
+}
+
+// ---------------------------------------------------------------------------
 // Jetons
 // ---------------------------------------------------------------------------
 
 export async function accessTokenFor(conn: ConnectionRow, forceRefresh = false): Promise<string> {
   if (conn.provider === "demo") return "demo";
   if (conn.status === "revoked") throw new ProviderError("Connexion révoquée", "auth");
+  // Boîte IMAP : le « jeton » est le mot de passe chiffré, sans expiration ni rafraîchissement.
+  if (conn.provider === "imap") {
+    if (!conn.accessTokenEnc) throw new ProviderError("Mot de passe de la boîte manquant", "auth");
+    return decryptSecret(conn.accessTokenEnc);
+  }
   const valid = conn.accessTokenEnc && conn.tokenExpiresAt && conn.tokenExpiresAt.getTime() > Date.now() + 30_000;
   if (valid && !forceRefresh) return decryptSecret(conn.accessTokenEnc!);
   if (!conn.refreshTokenEnc) {
@@ -160,6 +222,10 @@ export async function withToken<T>(conn: ConnectionRow, fn: (token: string) => P
   try {
     return await fn(token);
   } catch (e) {
+    if (e instanceof ProviderError && e.kind === "auth" && conn.provider === "imap") {
+      await markConnection(conn, "expired", "Mot de passe refusé par le serveur mail : reconnectez la boîte.");
+      throw e;
+    }
     if (e instanceof ProviderError && e.kind === "auth" && conn.provider !== "demo") {
       const fresh = await accessTokenFor(conn, true);
       try {

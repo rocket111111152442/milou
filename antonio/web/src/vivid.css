@@ -201,3 +201,11 @@
   .pending-text { display: none; }
   .pending-pill { padding: 6px 10px; }
 }
+
+/* Boîte Hostinger / IMAP */
+.mailbox-tile { flex-wrap: wrap; }
+.provider-mark.hostinger { background: linear-gradient(135deg, #673de6, #8c6cff); color: #fff; }
+.mailbox-form { flex-basis: 100%; display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.mailbox-servers { display: grid; grid-template-columns: 1fr 90px; gap: 8px; }
+.mailbox-form .chip { cursor: pointer; border: 1px solid var(--line); background: transparent; color: var(--text-2); padding: 6px 12px; border-radius: 999px; font-size: 12px; }
+.mailbox-form .chip.active { color: #fff; border-color: rgba(164, 107, 255, 0.6); background: rgba(164, 107, 255, 0.2); }

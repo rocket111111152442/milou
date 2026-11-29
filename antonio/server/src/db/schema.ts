@@ -199,6 +199,8 @@ export const connections = pgTable(
     tokenExpiresAt: timestamp("token_expires_at", { withTimezone: true }),
     syncState: jsonb("sync_state").$type<Record<string, unknown>>().notNull().default({}),
     webhookState: jsonb("webhook_state").$type<Record<string, unknown>>().notNull().default({}),
+    /** Réglages non secrets du fournisseur (serveurs IMAP/SMTP). */
+    providerSettings: jsonb("provider_settings").$type<Record<string, unknown>>().notNull().default({}),
     lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
     lastError: text("last_error"),
     createdAt: createdAt(),

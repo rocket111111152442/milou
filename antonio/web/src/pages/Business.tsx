@@ -113,7 +113,7 @@ export function IntegrationsPage() {
         <span className={`provider-mark ${provider}`} aria-hidden="true">{provider === "google" ? "G" : "▦"}</span>
         <div className="grow"><strong>{provider === "google" ? "Google" : "Outlook"}</strong><p className="small muted">E-mails et agenda</p></div>
         <span className={`badge ${status.data?.services[provider] ? "ok" : "wait"}`}>{status.data?.services[provider] ? "Disponible" : "Bientôt"}</span>
-      </div>)}</div>
+      </div>)}<div className="provider-tile"><span className="provider-mark hostinger" aria-hidden="true">H</span><div className="grow"><strong>Hostinger Mail</strong><p className="small muted">E-mails (IMAP) · OVH, IONOS…</p></div><span className="badge ok">Disponible</span></div></div>
       <Link className="btn primary" style={{ alignSelf: "flex-start" }} to="/connexions">Connecter mes comptes →</Link>
     </div></Card>
     <Card title="Make, Zapier et n8n" collapsible><div className="card-body stack-16">
@@ -135,7 +135,7 @@ export function IntegrationsPage() {
     </div></Card>
     <Card title="Prochainement" collapsible><div className="card-body stack-12">
       <p className="small muted">Ces connexions sont prévues. Elles ne sont pas encore disponibles.</p>
-      <div className="chips">{["HubSpot", "Pipedrive", "Salesforce", "Notion", "Google Drive", "OneDrive", "SharePoint", "Todoist", "Asana", "iCloud", "Yahoo", "IMAP / CalDAV"].map(tool => <span className="badge" key={tool}>{tool}</span>)}</div>
+      <div className="chips">{["HubSpot", "Pipedrive", "Salesforce", "Notion", "Google Drive", "OneDrive", "SharePoint", "Todoist", "Asana", "iCloud", "Yahoo", "Agendas CalDAV"].map(tool => <span className="badge" key={tool}>{tool}</span>)}</div>
       <Link className="btn small" style={{ alignSelf: "flex-start" }} to="/taches">Exporter mes tâches →</Link>
     </div></Card>
   </div>;

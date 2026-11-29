@@ -60,6 +60,7 @@ export function ConnectButtons() {
         <button className="btn primary small" disabled={!s[provider] || authorize.isPending || caps.length === 0} onClick={() => authorize.mutate(provider)}>{s[provider] ? "Connecter" : "Bientôt"}<span className="sr-only"> {provider === "google" ? "Google" : "Outlook"}</span></button>
       </div>)}
     </div>
+    <MailboxConnect />
     <Disclosure title="Choisir les autorisations">
       <p className="small muted">Modifiables à tout moment.</p>
       <div className="permission-list">{CAPABILITIES.filter(c => c !== "mail.delete_permanent").map(c => <label className="check" key={c}><input type="checkbox" checked={caps.includes(c)} onChange={() => setCaps(x => x.includes(c) ? x.filter(y => y !== c) : [...x, c])} />{CAPABILITY_LABELS[c]}</label>)}</div>
@@ -67,6 +68,44 @@ export function ConnectButtons() {
     </Disclosure>
     <button className="btn ghost small demo-link" onClick={() => demo.mutate()} disabled={demo.isPending}>Essayer avec des données fictives</button>
     {demo.isError && <p role="alert" className="small">La démonstration n’a pas pu être chargée. Réessayez.</p>}
+  </div>;
+}
+
+const MAIL_PRESETS = [
+  { id: "hostinger", label: "Hostinger Mail" },
+  { id: "ovh", label: "OVH" },
+  { id: "ionos", label: "IONOS" },
+  { id: "custom", label: "Autre (IMAP)" },
+] as const;
+
+/** Boîtes mail classiques (IMAP/SMTP) : Hostinger et autres hébergeurs. */
+export function MailboxConnect() {
+  const { toast } = useApp();
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ preset: "hostinger", email: "", password: "", imapHost: "", imapPort: "993", smtpHost: "", smtpPort: "465" });
+  const connect = useMutation({
+    mutationFn: () => api("/api/connections/mailbox", { body: { email: f.email, password: f.password, preset: f.preset, ...(f.preset === "custom" ? { imapHost: f.imapHost, imapPort: Number(f.imapPort), smtpHost: f.smtpHost, smtpPort: Number(f.smtpPort) } : {}) } }),
+    onSuccess: () => { setOpen(false); setF({ ...f, password: "" }); void queryClient.invalidateQueries(); toast("Boîte mail connectée. Première synchronisation en cours."); },
+  });
+  const label = MAIL_PRESETS.find((p) => p.id === f.preset)?.label ?? "votre boîte";
+  return <div className="provider-tile mailbox-tile">
+    <span className="provider-mark hostinger" aria-hidden="true">H</span>
+    <div className="grow"><strong>Hostinger Mail</strong><p className="small muted">Et autres boîtes IMAP : e-mails (pas d’agenda)</p></div>
+    <button className="btn primary small" onClick={() => setOpen((v) => !v)}>{open ? "Fermer" : "Connecter"}</button>
+    {open && <form className="mailbox-form" onSubmit={(e) => { e.preventDefault(); connect.mutate(); }}>
+      <div className="chips">{MAIL_PRESETS.map((p) => <button type="button" key={p.id} className={`chip ${f.preset === p.id ? "active" : ""}`} onClick={() => setF({ ...f, preset: p.id })}>{p.label}</button>)}</div>
+      <input className="input" type="email" required autoComplete="username" placeholder="Adresse e-mail (ex. contact@monentreprise.fr)" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+      <input className="input" type="password" required autoComplete="current-password" placeholder={`Mot de passe de la boîte ${label}`} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+      {f.preset === "custom" && <div className="mailbox-servers">
+        <input className="input" required placeholder="Serveur IMAP (ex. imap.exemple.fr)" value={f.imapHost} onChange={(e) => setF({ ...f, imapHost: e.target.value })} />
+        <input className="input" required inputMode="numeric" placeholder="Port" value={f.imapPort} onChange={(e) => setF({ ...f, imapPort: e.target.value })} />
+        <input className="input" required placeholder="Serveur SMTP (ex. smtp.exemple.fr)" value={f.smtpHost} onChange={(e) => setF({ ...f, smtpHost: e.target.value })} />
+        <input className="input" required inputMode="numeric" placeholder="Port" value={f.smtpPort} onChange={(e) => setF({ ...f, smtpPort: e.target.value })} />
+      </div>}
+      <p className="tiny muted">C’est le mot de passe de la boîte mail (celui du webmail {label}), pas celui de votre compte d’hébergement. Il est vérifié puis chiffré. Les envois restent soumis à vos validations.</p>
+      {connect.error && <div className="danger-box" role="alert">{(connect.error as Error).message}</div>}
+      <button className="btn primary" disabled={connect.isPending}>{connect.isPending ? "Vérification auprès du serveur…" : `Connecter ${label}`}</button>
+    </form>}
   </div>;
 }
 
@@ -101,20 +140,21 @@ export function ConnectionsPage() {
     {conns.isLoading ? <Loading /> : conns.isError ? <Card><div className="card-body row wrap" role="alert">Vos comptes n’ont pas pu être chargés.<button className="btn small" onClick={() => void conns.refetch()}>Réessayer</button></div></Card> : conns.data?.connections.map(c => <Card key={c.id}>
       <div className="card-body stack-16">
         <div className="connected-heading">
-          <span className={`provider-mark ${c.provider}`} aria-hidden="true">{c.isDemo ? "✦" : c.provider === "google" ? "G" : "▦"}</span>
+          <span className={`provider-mark ${c.provider === "imap" ? "hostinger" : c.provider}`} aria-hidden="true">{c.isDemo ? "✦" : c.provider === "google" ? "G" : c.provider === "imap" ? "H" : "▦"}</span>
           <div className="grow account-identity"><strong>{c.accountEmail}</strong><p className="small muted">{c.providerLabel}{c.lastSyncAt ? ` · Mis à jour ${fmtRelative(c.lastSyncAt)}` : " · Synchronisation en attente"}</p></div>
           {c.isDemo && <DemoBadge />}
           <span className={`badge ${c.status === "active" ? "ok" : "wait"}`}>{c.status === "active" ? "Connecté" : c.status === "expired" ? "À reconnecter" : "À vérifier"}</span>
         </div>
         {c.lastError && <p className="small" role="alert">La synchronisation a rencontré un problème. Réessayez ou reconnectez ce compte.</p>}
         <div className="row wrap">
-          {c.status !== "active" && !c.isDemo && <button className="btn primary small" disabled={extend.isPending} onClick={() => extend.mutate({ c, cap: c.capabilities[0] ?? "mail.read" })}>Reconnecter</button>}
+          {c.status !== "active" && c.provider === "imap" && <span className="small muted">Mot de passe refusé : reconnectez la boîte ci-dessous.</span>}
+          {c.status !== "active" && !c.isDemo && c.provider !== "imap" && <button className="btn primary small" disabled={extend.isPending} onClick={() => extend.mutate({ c, cap: c.capabilities[0] ?? "mail.read" })}>Reconnecter</button>}
           <button className="btn small" onClick={() => sync.mutate(c.id)} disabled={sync.isPending}>{sync.isPending ? "Actualisation…" : "Actualiser"}</button>
         </div>
         <Disclosure title="Gérer les accès">
           <div className="permission-list">{CAPABILITIES.map(cap => {
             const has = c.capabilities.includes(cap);
-            return <div key={cap} className="spread permission-row"><span className="small">{CAPABILITY_LABELS[cap]}</span>{has ? <span className="badge ok">Autorisé</span> : !c.isDemo && cap !== "mail.delete_permanent" ? <button className="btn small" disabled={extend.isPending} onClick={() => extend.mutate({ c, cap })}>Autoriser<span className="sr-only"> {CAPABILITY_LABELS[cap]}</span></button> : <span className="small muted">Non autorisé</span>}</div>;
+            return <div key={cap} className="spread permission-row"><span className="small">{CAPABILITY_LABELS[cap]}</span>{has ? <span className="badge ok">Autorisé</span> : !c.isDemo && c.provider !== "imap" && cap !== "mail.delete_permanent" ? <button className="btn small" disabled={extend.isPending} onClick={() => extend.mutate({ c, cap })}>Autoriser<span className="sr-only"> {CAPABILITY_LABELS[cap]}</span></button> : <span className="small muted">Non autorisé</span>}</div>;
           })}</div>
           {c.lastError && <Disclosure title="Détail du problème"><p className="small connection-error">{c.lastError}</p></Disclosure>}
           <button className="btn ghost danger small" disabled={remove.isPending} onClick={() => { if (confirm(`Déconnecter ${c.accountEmail} ? Les autorisations seront révoquées et les données locales de ce compte supprimées.`)) remove.mutate(c.id); }}>Déconnecter ce compte</button>
