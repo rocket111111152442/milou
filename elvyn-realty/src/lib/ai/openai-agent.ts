@@ -183,7 +183,7 @@ export async function runTurnOpenAI(
     ensureHandoff(userText, ctx);
     const original = text;
     text = ensureBudgetQuestion(text, ctx, userText, previousReply ?? "");
-    text = ensureNextQuestion(text, ctx, userText);
+    text = ensureNextQuestion(text, ctx, userText, previousReply ?? "");
     const corrected = correctFalseClaims(text, ctx, JSON.stringify(ctx.handoff) !== handoffBefore && ctx.handoff?.status === "proposed");
     if (corrected !== original) {
       // Keep the final wording in the history too (no repeated false claim, no repeated budget question).

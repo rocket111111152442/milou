@@ -348,6 +348,9 @@ describe("funnel: data collection after properties", () => {
     // never when the reply already asks something, before listings, or once everything is known
     expect(ensureNextQuestion("¿Prefieres visita o videollamada?", ctx(b), "ok")).toBe("¿Prefieres visita o videollamada?");
     expect(ensureNextQuestion("Ok.", ctx(b, []), "ok")).toBe("Ok.");
+    // not repeated right after it was asked, nor added when the reply already asks for it in a statement
+    expect(ensureNextQuestion("Buena elección.", ctx(b), "Me gusta la primera", "Perfecto.\n\n**¿En qué plazo te gustaría comprar?**")).toBe("Buena elección.");
+    expect(ensureNextQuestion("Dime por favor tu nombre y un WhatsApp o email.", ctx({ ...b, timeline: "x", payment_method: "y", usage: "z" }), "para vivir")).toBe("Dime por favor tu nombre y un WhatsApp o email.");
     expect(ensureNextQuestion("Ok.", ctx({ ...b, timeline: "x", payment_method: "y", usage: "z", full_name: "Ana", email: "a@b.co" }), "ok")).toBe("Ok.");
   });
 });

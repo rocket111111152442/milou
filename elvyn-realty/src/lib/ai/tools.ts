@@ -809,7 +809,15 @@ const SAID = {
  * Elvyn's rule: showing properties never ends the data collection. When listings were already shown
  * and the reply asks nothing, the site adds the next missing question of the client profile.
  */
-export function ensureNextQuestion(text: string, ctx: ToolContext, userText: string): string {
+// The reply already deals with the topic (even without a question mark): no extra question.
+const MENTIONS = {
+  timeline: /(plazo|cu[aá]ndo|timeline|when|d[eé]lai|quand)/iu,
+  payment: /(contado|financ|pago|pagar|cash|pay|comptant|payer)/iu,
+  usage: /(vivir|vacacion|inversi[oó]n|invest|live in|vivre|vacances)/iu,
+  contact: /(tu nombre|tu whatsapp|tu correo|tu email|your name|your whatsapp|your email|ton nom|ton whatsapp|ton e-mail)/iu,
+};
+
+export function ensureNextQuestion(text: string, ctx: ToolContext, userText: string, previousReply = ""): string {
   if (!text || text.includes("?") || ctx.handoff?.status === "sent") return text;
   const p = ctx.profile;
   if (p.intent === "sell" || p.intent === "rent") return text;
@@ -822,7 +830,10 @@ export function ensureNextQuestion(text: string, ctx: ToolContext, userText: str
   else if (!p.payment_method && !said("payment")) next = "payment";
   else if (!p.usage && !said("usage")) next = "usage";
   else if (!(p.full_name && (p.whatsapp || p.email))) next = "contact";
-  return next ? `${text.trim()}\n\n**${NEXT_Q[next][lang]}**` : text;
+  if (!next || MENTIONS[next].test(text)) return text;
+  // Asked in the previous reply and not answered: never repeat it right away.
+  if (previousReply.includes(NEXT_Q[next][lang])) return text;
+  return `${text.trim()}\n\n**${NEXT_Q[next][lang]}**`;
 }
 
 /** Visitor messages carrying profile data (amounts, timeline, payment, use, contact details). */
