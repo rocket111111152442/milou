@@ -15,6 +15,7 @@ import { ConnectionsPage, ProfilePage, RulesPage, TemplatesPage, UsagePage } fro
 import { LandingPage } from "./pages/Landing";
 import { BillingPage, IntegrationsPage } from "./pages/Business";
 import { ClientsPage } from "./pages/Clients";
+import { CompanyKnowledgePage } from "./pages/CompanyKnowledge";
 import "./styles.css";
 import "./studio.css";
 import "./marketing.css";
@@ -67,6 +68,7 @@ function App() {
       <Route path="/connexions" element={inShell(<ConnectionsPage />)} />
       <Route path="/connections" element={<Navigate to="/connexions" replace />} />
       <Route path="/profil" element={inShell(<ProfilePage />)} />
+      <Route path="/entreprise" element={inShell(<CompanyKnowledgePage />)} />
       <Route path="/consommation" element={inShell(<UsagePage />)} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

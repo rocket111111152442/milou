@@ -57,7 +57,6 @@ export function Workspace() {
   const engaged = Boolean(request || answer || voice.liveAssistant || voice.liveUser || voice.sessionActive);
   const orbState = busy ? "processing" : voice.state;
   const caption = voice.liveAssistant || voice.liveUser || (busy ? request : answer);
-  const shortCaption = caption.length > 220 ? caption.slice(0, 217).trimEnd() + "…" : caption;
   const displayName = me.data?.user.displayName === "Démonstration" ? "" : me.data?.user.displayName.split(" ")[0];
   const greeting = new Date().getHours() >= 18 ? "Bonsoir" : "Bonjour";
   const toggleVoice = () => voice.sessionActive ? void voice.stopConversation() : void voice.startConversation();
@@ -65,14 +64,14 @@ export function Workspace() {
   return (
     <div className={`studio-workspace ${hasContext ? "has-context" : ""} ${engaged ? "is-engaged" : ""}`}>
       <section className="studio-stage" aria-label="Conversation avec Waverti">
-        {!engaged ? <div className="stage-welcome"><h1>{greeting}{displayName ? `, ${displayName}` : ""}<span>.</span></h1><p>Que puis-je faire pour vous ?</p></div> : <div className="stage-caption" aria-live="polite"><span className="caption-label">{busy || voice.liveUser ? "VOUS" : name.toUpperCase()}</span><AnimatePresence mode="wait"><motion.p key={busy ? "request" : caption ? "answer" : "listen"} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}>{shortCaption || "La conversation vocale est ouverte."}</motion.p></AnimatePresence>{answer.length > 220 && <button className="caption-expand" onClick={() => setHistoryOpen(true)}>Lire la réponse complète <span>↗</span></button>}</div>}
+        {!engaged ? <div className="stage-welcome"><h1>{greeting}{displayName ? `, ${displayName}` : ""}<span>.</span></h1><p>Que puis-je faire pour vous ?</p></div> : <div className="stage-caption" aria-live="polite"><span className="caption-label">{busy || voice.liveUser ? "VOUS" : name.toUpperCase()}</span><AnimatePresence mode="wait"><motion.p key={busy ? "request" : caption ? "answer" : "listen"} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}>{caption || "La conversation vocale est ouverte."}</motion.p></AnimatePresence></div>}
         <button className="orb-button" onClick={toggleVoice} aria-label={voice.sessionActive ? "Terminer la conversation vocale" : "Démarrer une conversation vocale"} aria-pressed={voice.sessionActive} title={me.data?.voiceAvailable ? "Parler avec Waverti" : "La voix nécessite une connexion OpenAI"}><AssistantOrb state={orbState} /></button>
         <div className="stage-state" data-state={orbState}><span className={`state-indicator ${busy ? "is-busy" : ""}`} />{busy ? "JE PRÉPARE VOTRE RÉPONSE" : voice.sessionActive || voice.wakeEnabled ? VOICE_STATE_LABELS[voice.state].toUpperCase() : "MICROPHONE COUPÉ"}</div>
       </section>
 
       <div className="studio-workbench">
         <AnimatePresence mode="wait">
-          {hasContext ? <motion.section className="studio-context" key="context" initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={{ type: "spring", stiffness: 230, damping: 28 }} aria-label="Informations de la conversation"><div className="workbench-heading"><span>LE CONTEXTE, SOUS LES YEUX</span><button onClick={clearPanel} aria-label="Revenir à l’aperçu de la journée">Réduire <Icon.Close width={12} height={12} /></button></div><ContextPanel /></motion.section> : <motion.div key="overview" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.35 }}><DailyOverview busy={busy} onSend={send} onNavigate={navigate} /></motion.div>}
+          {hasContext ? <motion.section className="studio-context" key="context" initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={{ type: "spring", stiffness: 230, damping: 28 }} aria-label="Informations de la conversation"><div className="workbench-heading"><span>LE CONTEXTE, SOUS LES YEUX</span><button onClick={clearPanel} aria-label="Revenir à l’aperçu de la journée">Réduire <Icon.Close width={12} height={12} /></button></div><ContextPanel /></motion.section> : engaged ? null : <motion.div key="overview" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.35 }}><DailyOverview busy={busy} onSend={send} onNavigate={navigate} /></motion.div>}
         </AnimatePresence>
       </div>
 

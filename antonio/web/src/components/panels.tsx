@@ -376,10 +376,10 @@ function ActionsCard({ ids, title, compact, onClose }: { ids: string[]; title: s
 
 const SECTION_TITLES: [keyof BriefingDTO["sections"], string, string][] = [
   ["importantMessages", "Messages importants", "Observé"],
-  ["actionsDone", "Actions réellement accomplies", "Fait"],
-  ["toValidate", "En attente de votre décision", "En attente"],
+  ["actionsDone", "Fait (envoyé, créé, programmé)", "Fait"],
+  ["toValidate", "Important · à valider", "En attente"],
   ["agenda", "Rendez-vous et échéances", "Observé"],
-  ["priorities", "Priorités proposées", "Recommandation"],
+  ["priorities", "À faire ensuite", "Recommandation"],
   ["errors", "Erreurs et connexions à rétablir", "À régler"],
 ];
 

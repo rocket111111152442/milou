@@ -59,6 +59,27 @@ const profilePatch = z
 export async function profileRoutes(app: FastifyInstance) {
   app.get("/api/presets", async () => ({ professions: PROFESSION_PRESETS, voices: LIVE_VOICES }));
 
+  app.get("/api/business-knowledge", async (req) => {
+    const u = actorOf(req);
+    const [row] = await db().select().from(schema.businessKnowledge).where(eq(schema.businessKnowledge.orgId, u.orgId));
+    return { knowledge: row ?? { context: "", links: [], updatedAt: null } };
+  });
+  app.put("/api/business-knowledge", async (req) => {
+    const u = actorOf(req);
+    if (!["owner", "admin"].includes(u.role)) throw new AppError(403, "forbidden", "Seuls les responsables peuvent modifier les informations de l'entreprise.");
+    const body = z.object({
+      context: z.string().max(30000),
+      links: z.array(z.string().url().max(2000)).max(50),
+    }).parse(req.body);
+    const [knowledge] = await db().insert(schema.businessKnowledge).values({
+      orgId: u.orgId, context: body.context.trim(), links: body.links, updatedBy: u.userId, updatedAt: new Date(),
+    }).onConflictDoUpdate({
+      target: schema.businessKnowledge.orgId,
+      set: { context: body.context.trim(), links: body.links, updatedBy: u.userId, updatedAt: new Date() },
+    }).returning();
+    return { knowledge };
+  });
+
   app.get("/api/profile", async (req) => {
     const u = actorOf(req);
     return { profile: await getProfile(u.userId), autonomy: await allAutonomy(u.userId) };

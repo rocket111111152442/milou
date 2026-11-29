@@ -104,6 +104,15 @@ export const profiles = pgTable("profiles", {
   updatedAt: updatedAt(),
 });
 
+/** Informations de référence fournies par l'entreprise pour les réponses de l'assistant. */
+export const businessKnowledge = pgTable("business_knowledge", {
+  orgId: uuid("org_id").primaryKey().references(() => organizations.id, { onDelete: "cascade" }),
+  context: text("context").notNull().default(""),
+  links: jsonb("links").$type<string[]>().notNull().default([]),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: updatedAt(),
+});
+
 export const subscriptions = pgTable("subscriptions", {
   userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
   requestedPlan: text("requested_plan").notNull().default("essentiel"),

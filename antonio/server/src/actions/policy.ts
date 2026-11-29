@@ -9,7 +9,7 @@ import { EXCEPTION_LABELS } from "../mail/analysis.js";
  * de confiance annoncé par le modèle : uniquement de faits vérifiés.
  */
 
-export type Origin = "chat" | "voice" | "rule" | "user" | "system";
+export type Origin = "chat" | "voice" | "rule" | "autopilot" | "user" | "system";
 export type Decision = "execute" | "needs_approval" | "deny";
 
 export interface PolicyInput {
@@ -189,6 +189,14 @@ export function decide(input: PolicyInput): PolicyResult {
     }
     if (input.level !== "auto") return { decision: "needs_approval", checks, reason: "Catégorie en mode « préparation avec validation »." };
     return { decision: "needs_approval", checks, reason: explain(failing) };
+  }
+
+  // Réponse automatique limitée à une demande simple, documentée et vérifiée côté serveur.
+  if (input.origin === "autopilot") {
+    if (input.kind === "email.reply" && input.level === "auto" && allOk) {
+      return { decision: "execute", checks, reason: "Réponse automatique autorisée : demande simple, fiche entreprise renseignée et contrôles réussis." };
+    }
+    return { decision: "needs_approval", checks, reason: explain(failing) || "Cette réponse attend votre validation." };
   }
 
   // Demande orale ou écrite : classement réversible exécuté directement en mode auto.

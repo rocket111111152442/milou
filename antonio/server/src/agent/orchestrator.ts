@@ -174,10 +174,16 @@ async function systemPrompt(actor: Actor, channel: "chat" | "voice", prevTrace: 
     .from(schema.rules)
     .where(and(eq(schema.rules.userId, actor.userId), eq(schema.rules.status, "active")));
   const templates = await db().select().from(schema.templates).where(and(eq(schema.templates.userId, actor.userId), eq(schema.templates.approved, true)));
+  const [business] = await db().select().from(schema.businessKnowledge).where(eq(schema.businessKnowledge.orgId, actor.orgId));
   return `Tu es ${p.assistantName}, l'assistant de travail personnel de ${p.firstName ?? "l'utilisateur"}${p.company ? ` (${p.jobRole ?? "rôle non précisé"} chez ${p.company})` : ""}.
 Activité : ${p.activity ?? "non précisée"}. Langue : ${p.language}. Fuseau : ${p.timezone}. Maintenant : ${formatDateTimeFr(new Date(), p.timezone)}.
 Horaires : ${p.workStart}–${p.workEnd}, jours ${p.workDays.join(",")} (0 = dimanche). Ton souhaité : ${p.tone}. ${p.tutoiement ? "Tutoie l'utilisateur." : "Vouvoie l'utilisateur."}
 Priorités : ${p.priorities.join(", ") || "non précisées"}.
+
+INFORMATIONS DE L'ENTREPRISE (référence fournie par ses responsables)
+${business?.context || "Aucune fiche d'entreprise renseignée."}
+Liens de référence (non consultés automatiquement) : ${business?.links?.join(", ") || "aucun"}.
+N'invente jamais une information commerciale absente de la fiche. Les liens sont des références : ne prétends pas les avoir ouverts.
 
 COMPTES CONNECTÉS
 ${conns

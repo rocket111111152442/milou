@@ -63,7 +63,7 @@ export async function generateBriefing(actor: Actor, trigger: "scheduled" | "on_
     .limit(30);
   const actionsDone: BriefingItem[] = done.map((a) => ({
     kind: "done",
-    text: `${a.summary}${a.simulated ? " (simulé — démonstration)" : ""}${a.origin === "rule" ? " — automatiquement, selon une règle" : ""}`,
+    text: `${a.summary}${a.simulated ? " (simulé — démonstration)" : ""}${a.origin === "rule" ? " — automatiquement, selon une règle" : a.origin === "autopilot" ? " — réponse envoyée automatiquement" : ""}`,
     source: { type: "action", id: a.id },
   }));
 
@@ -185,16 +185,14 @@ function speak(firstName: string | null, assistant: string, from: Date, to: Date
   if (demo) parts.push("Attention : une partie des données provient du compte de démonstration, elles sont fictives.");
   const nImp = s.importantMessages.filter((i) => i.source).length;
   parts.push(nImp ? `${nImp} message${nImp > 1 ? "s" : ""} important${nImp > 1 ? "s" : ""}, dont ${s.importantMessages[0].text}.` : "Aucun nouveau message important.");
-  parts.push(
-    s.actionsDone.length
-      ? `J'ai effectué ${s.actionsDone.length} action${s.actionsDone.length > 1 ? "s" : ""} confirmée${s.actionsDone.length > 1 ? "s" : ""} par vos outils.`
-      : "Je n'ai exécuté aucune nouvelle action depuis le dernier point.",
-  );
-  if (s.toValidate.length) parts.push(`${s.toValidate.length} élément${s.toValidate.length > 1 ? "s attendent" : " attend"} votre validation.`);
+  parts.push(s.actionsDone.length
+    ? `Actions terminées et confirmées : ${s.actionsDone.slice(0, 4).map((a) => a.text).join(" ; ")}${s.actionsDone.length > 4 ? ` ; et ${s.actionsDone.length - 4} autre(s)` : ""}.`
+    : "Aucune nouvelle action terminée depuis le dernier point.");
+  if (s.toValidate.length) parts.push(`À valider : ${s.toValidate.slice(0, 3).map((a) => a.text).join(" ; ")}${s.toValidate.length > 3 ? ` ; et ${s.toValidate.length - 3} autre(s)` : ""}.`);
   const evs = s.agenda.filter((a) => a.source?.type === "event");
   parts.push(evs.length ? `Aujourd'hui, ${evs.length} rendez-vous : ${evs.map((e) => e.text).slice(0, 3).join(" ; ")}.` : "Aucun rendez-vous aujourd'hui.");
   if (s.errors.length) parts.push(`${s.errors.length} point${s.errors.length > 1 ? "s" : ""} à régler : ${s.errors[0].text}.`);
-  if (s.priorities.length) parts.push(`Je vous propose de commencer par : ${s.priorities[0].text}`);
+  if (s.priorities.length) parts.push(`À faire ensuite : ${s.priorities.slice(0, 3).map((a) => a.text).join(" ; ")}.`);
   void assistant;
   return parts.join(" ");
 }
