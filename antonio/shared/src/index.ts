@@ -292,6 +292,7 @@ export const VIEWS = [
   "connections",
   "settings",
   "usage",
+  "clients",
 ] as const;
 export type ViewId = (typeof VIEWS)[number];
 
@@ -308,6 +309,10 @@ export type UIEvent =
   | { type: "show_rule_proposal"; id: string }
   | { type: "show_memory_proposal"; id: string }
   | { type: "open_view"; view: ViewId }
+  | { type: "show_contacts"; ids: string[]; title?: string }
+  | { type: "focus_contact"; id: string }
+  /** Lien à ouvrir sur l'appareil : appel (tel:) ou itinéraire (application Plans / Maps). */
+  | { type: "open_link"; kind: "call" | "directions"; label: string; phone?: string; destination?: string }
   | { type: "clear_panel" };
 
 /** Événements temps réel serveur → navigateur (SSE). Volontairement petits. */
@@ -457,3 +462,33 @@ export function formatCreditsFromMicros(micros: number): string {
 export function formatUsdFromMicros(micros: number): string {
   return (micros / 1_000_000).toLocaleString("fr-FR", { style: "currency", currency: "USD", maximumFractionDigits: 4 });
 }
+
+// ---------------------------------------------------------------------------
+// Fiches clients
+// ---------------------------------------------------------------------------
+
+export interface ContactDTO {
+  id: string;
+  email: string;
+  name: string | null;
+  company: string | null;
+  phone: string | null;
+  address: string | null;
+  notes: string | null;
+  needs: { text: string; at: string; messageId: string | null }[];
+  messageCount: number;
+  lastMessageAt: string | null;
+  createdAt: string;
+}
+
+export interface ContactDetailDTO extends ContactDTO {
+  history: { id: string; subject: string; snippet: string; at: string; direction: "sent" | "received" }[];
+  events: { id: string; title: string; startAt: string; location: string | null }[];
+}
+
+/** Itinéraire : Plans sur iPhone/iPad/Mac, Google Maps ailleurs. */
+export function directionsUrl(destination: string, apple: boolean) {
+  const d = encodeURIComponent(destination);
+  return apple ? `https://maps.apple.com/?daddr=${d}&dirflg=d` : `https://www.google.com/maps/dir/?api=1&destination=${d}&travelmode=driving`;
+}
+export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;

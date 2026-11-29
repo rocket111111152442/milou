@@ -12,6 +12,7 @@ import { generateBriefing } from "../briefing/service.js";
 import { confirmRule, proposeRule, ruleInputSchema } from "../rules/service.js";
 import { emailsIn, looksLikeInjection } from "../mail/analysis.js";
 import { getPool } from "../db/client.js";
+import { getContact, listContacts, updateContact } from "../contacts/service.js";
 
 /**
  * Outils exposés au modèle. Ils LISENT les données autorisées ou PROPOSENT des
@@ -267,6 +268,42 @@ export const TOOL_DEFINITIONS: { name: string; description: string; parameters: 
     name: "show_view",
     description: "Ouvre une vue de l'application.",
     parameters: { type: "object", properties: { view: { type: "string", enum: [...VIEWS] } }, required: ["view"], additionalProperties: false },
+  },  {
+    name: "find_contacts",
+    description: "Cherche dans les fiches clients (nom, e-mail, entreprise, notes). Renvoie téléphone, adresse, besoins et date du dernier échange. Sans texte : les clients les plus récents.",
+    parameters: { type: "object", properties: { query: { type: "string", description: "Nom, prénom, entreprise ou e-mail (ex. « Alain », « la comptable »)" } }, additionalProperties: false },
+  },
+  {
+    name: "open_contact",
+    description: "Ouvre une fiche client complète : coordonnées, besoins, historique des échanges et rendez-vous.",
+    parameters: { type: "object", properties: { contact_id: { type: "string" } }, required: ["contact_id"], additionalProperties: false },
+  },
+  {
+    name: "update_contact",
+    description: "Complète ou corrige une fiche client (téléphone, adresse, entreprise, nom, notes). Utilise-le quand l'utilisateur donne une information sur un client (ex. « note que la comptable a refusé »). Pour une note, ajoute au texte existant.",
+    parameters: {
+      type: "object",
+      properties: {
+        contact_id: { type: "string" },
+        name: { type: "string" },
+        company: { type: "string" },
+        phone: { type: "string" },
+        address: { type: "string" },
+        add_note: { type: "string", description: "Note à ajouter (datée automatiquement)" },
+      },
+      required: ["contact_id"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "call_contact",
+    description: "Lance un appel téléphonique depuis l'appareil de l'utilisateur (application Téléphone). Donne contact_id (numéro de la fiche) ou phone (numéro dicté par l'utilisateur). L'utilisateur confirme l'appel sur son téléphone.",
+    parameters: { type: "object", properties: { contact_id: { type: "string" }, phone: { type: "string" } }, additionalProperties: false },
+  },
+  {
+    name: "open_directions",
+    description: "Ouvre l'itinéraire en voiture dans Plans (iPhone) ou Google Maps vers une adresse : celle d'une fiche client (contact_id), le lieu d'un rendez-vous (event_id) ou une adresse donnée (address).",
+    parameters: { type: "object", properties: { contact_id: { type: "string" }, event_id: { type: "string" }, address: { type: "string" } }, additionalProperties: false },
   },
 ];
 
@@ -640,6 +677,70 @@ export async function runTool(name: string, args: Json, ctx: ToolContext): Promi
     case "show_view": {
       const view = args.view as ViewId;
       return res({ opened: view }, [{ type: "open_view", view }]);
+    }
+    case "find_contacts": {
+      const list = await listContacts(actor, (args.query as string) || undefined, 10);
+      return res(
+        {
+          count: list.length,
+          contacts: list.map((c) => ({ id: c.id, name: c.name ?? c.email, email: c.email, company: c.company, phone: c.phone, address: c.address, notes: c.notes?.slice(-400) ?? null, needs: c.needs.slice(-3).map((n) => n.text), last_exchange: c.lastMessageAt ? formatDateTimeFr(new Date(c.lastMessageAt), tz) : null })),
+        },
+        list.length === 1 ? [{ type: "focus_contact", id: list[0].id }] : [{ type: "show_contacts", ids: list.map((c) => c.id), title: args.query ? `Clients : ${args.query}` : "Clients récents" }],
+      );
+    }
+    case "open_contact": {
+      const c = await getContact(actor, args.contact_id as string);
+      return res(
+        {
+          id: c.id, name: c.name, email: c.email, company: c.company, phone: c.phone, address: c.address, notes: c.notes,
+          needs: c.needs.map((n) => n.text),
+          history: c.history.slice(0, 10).map((h) => ({ subject: h.subject, at: formatDateTimeFr(new Date(h.at), tz), direction: h.direction === "sent" ? "envoyé" : "reçu" })),
+          events: c.events.slice(0, 5).map((e) => ({ title: e.title, at: formatDateTimeFr(new Date(e.startAt), tz), location: e.location })),
+        },
+        [{ type: "focus_contact", id: c.id }],
+      );
+    }
+    case "update_contact": {
+      const current = await getContact(actor, args.contact_id as string);
+      const patch: Record<string, string> = {};
+      for (const k of ["name", "company", "phone", "address"] as const) if (typeof args[k] === "string" && (args[k] as string).trim()) patch[k] = (args[k] as string).trim();
+      if (typeof args.add_note === "string" && args.add_note.trim()) {
+        const stamp = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: tz }).format(new Date());
+        patch.notes = `${current.notes ? `${current.notes}\n` : ""}${stamp} — ${args.add_note.trim()}`.slice(-4000);
+      }
+      if (!Object.keys(patch).length) return res({ error: "Aucune information à enregistrer." });
+      const c = await updateContact(actor, current.id, patch);
+      return res({ updated: Object.keys(patch), contact: { id: c.id, name: c.name, phone: c.phone, address: c.address } }, [{ type: "focus_contact", id: c.id }]);
+    }
+    case "call_contact": {
+      let phone = typeof args.phone === "string" ? args.phone.trim() : "";
+      let label = phone;
+      if (args.contact_id) {
+        const c = await getContact(actor, args.contact_id as string);
+        if (!c.phone) return res({ error: `Aucun numéro dans la fiche de ${c.name ?? c.email}.`, hint: "Demande le numéro à l'utilisateur (puis update_contact) ou propose d'écrire un e-mail." }, [{ type: "focus_contact", id: c.id }]);
+        phone = c.phone;
+        label = c.name ?? c.email;
+      }
+      if (!/\d{6,}/.test(phone.replace(/\D/g, ""))) return res({ error: "Numéro de téléphone manquant ou invalide." });
+      return res({ calling: label, phone, note: "L'appel s'ouvre sur l'appareil de l'utilisateur, qui le confirme. Rien n'est enregistré." }, [{ type: "open_link", kind: "call", label: `Appeler ${label}`, phone }]);
+    }
+    case "open_directions": {
+      let destination = typeof args.address === "string" ? args.address.trim() : "";
+      let label = destination;
+      if (args.contact_id) {
+        const c = await getContact(actor, args.contact_id as string);
+        if (!c.address) return res({ error: `Aucune adresse dans la fiche de ${c.name ?? c.email}.`, hint: "Demande l'adresse à l'utilisateur (puis update_contact)." }, [{ type: "focus_contact", id: c.id }]);
+        destination = c.address;
+        label = c.name ?? c.email;
+      } else if (args.event_id) {
+        const [ev] = await db().select().from(schema.events).where(and(eq(schema.events.id, args.event_id as string), eq(schema.events.userId, actor.userId)));
+        if (!ev) return res({ error: "Rendez-vous introuvable." });
+        if (!ev.location) return res({ error: `Le rendez-vous « ${ev.title} » n'a pas d'adresse.` });
+        destination = ev.location;
+        label = ev.title;
+      }
+      if (destination.length < 4) return res({ error: "Adresse de destination manquante." });
+      return res({ destination, note: "L'itinéraire s'ouvre dans l'application de cartes de l'utilisateur." }, [{ type: "open_link", kind: "directions", label: `Itinéraire vers ${label}`, destination }]);
     }
   }
   return res({ error: `Outil inconnu : ${name}` });

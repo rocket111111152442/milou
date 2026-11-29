@@ -36,6 +36,20 @@
       "when": 1795950000000,
       "tag": "0004_complimentary_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795960000000,
+      "tag": "0005_contacts",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795961000000,
+      "tag": "0006_token_scope",
+      "breakpoints": true
     }
   ]
 }

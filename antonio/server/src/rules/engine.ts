@@ -8,6 +8,7 @@ import { adapterFor } from "../connectors/registry.js";
 import { withToken } from "../connectors/service.js";
 import { proposeAction } from "../actions/service.js";
 import { classify, extract, isMeetingRequest } from "../mail/analysis.js";
+import { recordContactFromMessage } from "../contacts/service.js";
 import { ruleMatches, type RuleAction, type RuleConditions } from "./match.js";
 
 /**
@@ -58,6 +59,12 @@ export async function processMessage(messageId: string) {
     .where(and(eq(schema.messages.id, msg.id), sql`${schema.messages.processedAt} IS NULL`))
     .returning();
   if (!claimed) return; // déjà traité par un autre worker (événement reçu deux fois)
+
+  try {
+    await recordContactFromMessage(claimed, text, extracted);
+  } catch (e) {
+    console.error("[contacts] fiche non mise à jour :", (e as Error).message);
+  }
 
   await applyRules({ ...claimed }, text);
   await publish(msg.userId, { type: "messages.changed", connectionId: msg.connectionId });

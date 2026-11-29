@@ -6,7 +6,7 @@ import { actorOf } from "../app.js";
 import { db, schema } from "../db/client.js";
 import { AppError, notFound } from "../lib/audit.js";
 import { allAutonomy, getProfile, setAutonomy } from "../lib/profile.js";
-import { confirmRule, deleteRule, listRules, proposeRule, ruleInputSchema, setRuleStatus } from "../rules/service.js";
+import { confirmRule, deleteRule, listRules, proposeRule, ruleInputSchema, setRuleStatus, meetingAutoReplyStatus, setMeetingAutoReply } from "../rules/service.js";
 import { budgetStatus, effectiveBudget, setBudget } from "../usage/service.js";
 import { sql } from "drizzle-orm";
 
@@ -173,6 +173,11 @@ export async function profileRoutes(app: FastifyInstance) {
 
   // ------------------------------------------------------------- Règles
   app.get("/api/rules", async (req) => ({ rules: await listRules(actorOf(req)) }));
+  app.get("/api/secretary/meetings", async (req) => meetingAutoReplyStatus(actorOf(req)));
+  app.put("/api/secretary/meetings", async (req) => {
+    const { enabled } = z.object({ enabled: z.boolean() }).parse(req.body);
+    return setMeetingAutoReply(actorOf(req), enabled);
+  });
   app.get("/api/rules/:id", async (req) => {
     const u = actorOf(req);
     const [r] = await db().select().from(schema.rules).where(and(eq(schema.rules.id, (req.params as { id: string }).id), eq(schema.rules.userId, u.userId)));

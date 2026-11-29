@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { ServerEvent, UIEvent, ViewId } from "@antonio/shared";
+import { directionsUrl, telHref, type ServerEvent, type UIEvent, type ViewId } from "@antonio/shared";
 import { api, queryClient } from "./api";
 
 // ---------------------------------------------------------------------------
@@ -33,7 +33,10 @@ export type PanelCard =
   | { key: string; kind: "action"; id: string }
   | { key: string; kind: "briefing"; id: string }
   | { key: string; kind: "rule"; id: string }
-  | { key: string; kind: "memory"; id: string };
+  | { key: string; kind: "memory"; id: string }
+  | { key: string; kind: "contacts"; ids: string[]; title: string }
+  | { key: string; kind: "contact"; id: string }
+  | { key: string; kind: "link"; link: "call" | "directions"; label: string; href: string };
 
 interface PanelState {
   /** Le premier élément est l'élément principal ; les autres se réorganisent autour. */
@@ -68,6 +71,12 @@ function cardFromEvent(e: UIEvent): PanelCard | null {
       return { key: `rule:${e.id}`, kind: "rule", id: e.id };
     case "show_memory_proposal":
       return { key: `memory:${e.id}`, kind: "memory", id: e.id };
+    case "show_contacts":
+      return { key: `contacts:${e.title ?? ""}`, kind: "contacts", ids: e.ids, title: e.title ?? "Clients" };
+    case "focus_contact":
+      return { key: `contact:${e.id}`, kind: "contact", id: e.id };
+    case "open_link":
+      return { key: `link:${e.kind}`, kind: "link", link: e.kind, label: e.label, href: linkHref(e) };
     default:
       return null;
   }
@@ -129,6 +138,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     }
     for (const e of [...events].reverse().filter((e) => e.type.startsWith("show_"))) dispatch({ type: "ui", event: e });
     for (const e of events.filter((e) => e.type.startsWith("focus_") || e.type === "clear_panel")) dispatch({ type: "ui", event: e });
+    // Appel ou itinéraire : on l'ouvre tout de suite ; si le navigateur bloque, le bouton reste à l'écran.
+    for (const e of events) {
+      if (e.type !== "open_link") continue;
+      dispatch({ type: "ui", event: e });
+      openOnDevice(linkHref(e));
+    }
   }, []);
 
   const value = useMemo<AppCtx>(
@@ -210,4 +225,21 @@ export function useRealtime(enabled: boolean) {
       if (retry) clearTimeout(retry);
     };
   }, [enabled, toast, applyUi]);
+}
+
+/** iPhone, iPad et Mac : application Plans ; ailleurs : Google Maps. */
+export const isAppleDevice = () => /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+
+export function linkHref(e: Extract<UIEvent, { type: "open_link" }>) {
+  if (e.kind === "call") return telHref(e.phone ?? "");
+  return directionsUrl(e.destination ?? "", isAppleDevice());
+}
+
+export function openOnDevice(href: string) {
+  try {
+    if (href.startsWith("tel:")) window.location.href = href;
+    else window.open(href, "_blank", "noopener");
+  } catch {
+    /* bloqué : l'utilisateur utilisera le bouton affiché */
+  }
 }

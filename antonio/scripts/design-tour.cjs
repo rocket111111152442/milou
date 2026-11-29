@@ -6,7 +6,7 @@ const B = process.env.BASE_URL || 'http://localhost:5173';
 const OUT = process.env.SHOTS_DIR || 'screenshots';
 const TAG = process.env.TAG || 'shot';
 fs.mkdirSync(OUT, { recursive: true });
-const ROUTES = ['/app', '/point', '/messages', '/agenda', '/taches', '/validations', '/historique', '/modeles', '/regles', '/connexions', '/integrations', '/profil', '/consommation', '/abonnement'];
+const ROUTES = ['/app', '/clients', '/point', '/messages', '/agenda', '/taches', '/validations', '/historique', '/modeles', '/regles', '/connexions', '/integrations', '/profil', '/consommation', '/abonnement'];
 (async () => {
   const browser = await chromium.launch();
   const errors = [];

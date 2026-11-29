@@ -6,6 +6,7 @@ import { startQueue, stopQueue } from "./jobs/queue.js";
 import { runMigrations } from "./migrate.js";
 import { closeDb } from "./db/client.js";
 import { reclassifyBulkMessages } from "./rules/engine.js";
+import { backfillContacts } from "./contacts/service.js";
 
 /**
  * Processus web : API, SSE, webhooks. Les tâches de fond tournent dans le
@@ -22,7 +23,11 @@ async function main() {
   const app = await buildApp();
   await app.listen({ port: c.PORT, host: "0.0.0.0" });
   // Rattrapage du tri des newsletters et publicités (idempotent, en arrière-plan).
-  void reclassifyBulkMessages().then((n) => { if (n) console.log(`[mail] ${n} message(s) reclassé(s) en newsletter ou notification`); }).catch((e) => console.error("[mail] reclassement impossible :", (e as Error).message));
+  void reclassifyBulkMessages()
+    .then((n) => { if (n) console.log(`[mail] ${n} message(s) reclassé(s) en newsletter ou notification`); })
+    .then(() => backfillContacts())
+    .then((n) => { if (n) console.log(`[contacts] ${n} fiche(s) client créée(s) à partir des messages existants`); })
+    .catch((e) => console.error("[mail] rattrapage impossible :", (e as Error).message));
   const shutdown = async () => {
     await app.close();
     await stopQueue();

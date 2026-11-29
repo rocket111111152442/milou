@@ -14,10 +14,12 @@ import { AgendaPage, ApprovalsPage, BriefingPage, HistoryPage, InboxPage, TasksP
 import { ConnectionsPage, ProfilePage, RulesPage, TemplatesPage, UsagePage } from "./pages/Settings";
 import { LandingPage } from "./pages/Landing";
 import { BillingPage, IntegrationsPage } from "./pages/Business";
+import { ClientsPage } from "./pages/Clients";
 import "./styles.css";
 import "./studio.css";
 import "./marketing.css";
 import "./theme.css";
+import "./vivid.css";
 
 function Guard({ children, allowOnboarding }: { children: ReactNode; allowOnboarding?: boolean }) {
   const me = useMe();
@@ -55,6 +57,7 @@ function App() {
       <Route path="/integrations" element={inShell(<IntegrationsPage />)} />
       <Route path="/point" element={inShell(<BriefingPage />)} />
       <Route path="/messages" element={inShell(<InboxPage />)} />
+      <Route path="/clients" element={inShell(<ClientsPage />)} />
       <Route path="/agenda" element={inShell(<AgendaPage />)} />
       <Route path="/taches" element={inShell(<TasksPage />)} />
       <Route path="/validations" element={inShell(<ApprovalsPage />)} />

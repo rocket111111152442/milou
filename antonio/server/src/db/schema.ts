@@ -122,6 +122,8 @@ export const integrationTokens = pgTable("integration_tokens", {
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   tokenHash: text("token_hash").notNull().unique(),
+  /** « read » : export en lecture ; « assistant » : parler à l'assistant (Siri, Raccourcis). */
+  scope: text("scope").notNull().default("read"),
   createdAt: createdAt(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
@@ -417,6 +419,30 @@ export const rules = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [index("rules_user_idx").on(t.userId, t.status)],
+);
+
+/** Fiches clients : créées et enrichies automatiquement à partir des échanges, modifiables par l'utilisateur. */
+export const contacts = pgTable(
+  "contacts",
+  {
+    id: id(),
+    orgId: uuid("org_id").notNull(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    name: text("name"),
+    company: text("company"),
+    phone: text("phone"),
+    address: text("address"),
+    notes: text("notes"),
+    needs: jsonb("needs").$type<{ text: string; at: string; messageId: string | null }[]>().notNull().default([]),
+    /** Champs modifiés à la main : l'analyse automatique ne les écrase jamais. */
+    lockedFields: jsonb("locked_fields").$type<string[]>().notNull().default([]),
+    messageCount: integer("message_count").notNull().default(0),
+    lastMessageAt: timestamp("last_message_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("contacts_user_email").on(t.userId, t.email), index("contacts_user_last").on(t.userId, t.lastMessageAt)],
 );
 
 export const templates = pgTable("templates", {

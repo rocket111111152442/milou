@@ -91,8 +91,23 @@ export function IntegrationsPage() {
   const create = useMutation({ mutationFn: () => api<{ token: string }>("/api/integrations/tokens", { body: { name } }), onSuccess: (r) => { setSecret(r.token); setName(""); void queryClient.invalidateQueries({ queryKey: ["integration-tokens"] }); } });
   const revoke = useMutation({ mutationFn: (id: string) => api(`/api/integrations/tokens/${id}`, { method: "DELETE" }), onSuccess: () => { setSecret(""); void queryClient.invalidateQueries({ queryKey: ["integration-tokens"] }); toast("Accès révoqué."); } });
   const url = `${window.location.origin}/api/integrations/export`;
+  const [siriKey, setSiriKey] = useState("");
+  const siri = useMutation({ mutationFn: () => api<{ token: string }>("/api/integrations/tokens", { body: { name: "Siri", scope: "assistant" } }), onSuccess: (r) => { setSiriKey(r.token); void queryClient.invalidateQueries({ queryKey: ["integration-tokens"] }); } });
+  const askUrl = `${window.location.origin}/api/integrations/ask`;
   return <div className="page stack-16">
     <PageHead title="Vos intégrations" subtitle="Rassemblez vos outils de travail." />
+    <Card title="Siri sur iPhone"><div className="card-body stack-16">
+      <p className="small muted">Dites « Dis Siri, Roger » puis votre demande : « appelle Alain Dubois », « mes rendez-vous aujourd’hui », « itinéraire chez la comptable ». Roger répond à voix haute et ouvre l’appel ou l’itinéraire. Les envois d’e-mails restent soumis à vos validations.</p>
+      {!siriKey ? <button className="btn primary" style={{ alignSelf: "flex-start" }} disabled={siri.isPending} onClick={() => siri.mutate()}>Créer ma clé Siri</button> : <div className="integration-token-box" role="status"><strong>Votre clé Siri · affichée une seule fois · valable un an</strong><code>{siriKey}</code><div className="row wrap"><button className="btn small" onClick={() => void navigator.clipboard.writeText(siriKey).then(() => toast("Clé copiée.")).catch(() => toast("Sélectionnez la clé pour la copier."))}>Copier</button></div></div>}
+      {siri.error && <div className="danger-box" role="alert">{(siri.error as Error).message}</div>}
+      <Disclosure title="Créer le raccourci (2 minutes, une seule fois)"><ol className="integration-instructions">
+        <li>Ouvrez l’app <b>Raccourcis</b> sur l’iPhone, touchez <b>+</b> et nommez le raccourci <b>Roger</b> (c’est le nom à dire à Siri).</li>
+        <li>Ajoutez l’action <b>Dicter le texte</b>.</li>
+        <li>Ajoutez <b>Obtenir le contenu de l’URL</b> : <code>{askUrl}</code> Méthode <b>POST</b>, en-tête <code>Authorization: Bearer VOTRE_CLÉ_SIRI</code>, corps <b>JSON</b> avec la clé <code>text</code> = <i>Texte dicté</i>.</li>
+        <li>Ajoutez <b>Obtenir la valeur du dictionnaire</b> pour la clé <code>text</code>, puis <b>Énoncer</b> ce résultat.</li>
+        <li>Ajoutez une seconde <b>Obtenir la valeur du dictionnaire</b> pour la clé <code>openUrl</code>, puis <b>Si</b> elle a une valeur → <b>Ouvrir les URL</b>. C’est ce qui lance l’appel ou l’itinéraire.</li>
+      </ol></Disclosure>
+    </div></Card>
     <Card title="E-mails et agendas"><div className="card-body stack-16">
       <div className="provider-grid">{(["google", "microsoft"] as const).map(provider => <div className="provider-tile" key={provider}>
         <span className={`provider-mark ${provider}`} aria-hidden="true">{provider === "google" ? "G" : "▦"}</span>

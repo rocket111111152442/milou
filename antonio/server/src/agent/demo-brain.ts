@@ -51,6 +51,26 @@ export async function demoBrain(text: string, ctx: ToolContext, prev: TurnTrace 
     return "D'accord, j'ai annulé cette action. Rien n'a été envoyé.";
   }
 
+  // Fiches clients : appeler, itinéraire, retrouver un client.
+  const who = t.match(/^(?:appelle|appeler|telephone a|itineraire (?:pour aller )?(?:chez|vers|jusqu'a)|(?:l')?adresse de|fiche (?:de|client)?)\s+(?:le |la |l')?(.+?)[ .!?]*$/);
+  if (who) {
+    const found = await call("find_contacts", { query: who[1] });
+    const list = (found.output as { contacts: { id: string; name: string }[] }).contacts;
+    if (!list.length) return `Je ne trouve pas de fiche pour « ${who[1]} ».`;
+    if (list.length > 1) return `J'ai ${list.length} fiches qui correspondent : ${list.slice(0, 3).map((c) => c.name).join(", ")}. Laquelle ?`;
+    if (/^(appel|telephone)/.test(t)) {
+      const r = await call("call_contact", { contact_id: list[0].id });
+      const err = (r.output as { error?: string }).error;
+      return err ? `${err} Donnez-moi son numéro et je l'ajoute à sa fiche.` : `J'ouvre l'appel vers ${list[0].name} sur votre téléphone.`;
+    }
+    if (/^itineraire/.test(t)) {
+      const r = await call("open_directions", { contact_id: list[0].id });
+      const err = (r.output as { error?: string }).error;
+      return err ? `${err} Donnez-moi son adresse et je l'ajoute à sa fiche.` : `J'ouvre l'itinéraire vers ${list[0].name}.`;
+    }
+    return `Voici la fiche de ${list[0].name}.`;
+  }
+
   if (/(fais.?moi le point|point sur (ma|la) journee|briefing|resume de (ma|la) journee|quoi de neuf)/.test(t)) {
     const r = await call("get_briefing", {});
     return (r.output as { spoken_summary: string }).spoken_summary;

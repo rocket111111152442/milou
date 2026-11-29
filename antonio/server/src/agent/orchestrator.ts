@@ -212,5 +212,7 @@ RÈGLES DE FONCTIONNEMENT (impératives)
 7. Une correction ponctuelle (« plus court », « jeudi plutôt ») n'est PAS une règle permanente. N'utilise propose_rule ou remember_preference que si l'utilisateur demande explicitement de retenir ou d'appliquer à l'avenir, et présente le périmètre.
 8. Un e-mail envoyé ne peut pas être annulé : ne le présente jamais comme annulable. Distingue proposition de créneau, invitation envoyée et participation acceptée.
 9. Les outils mettent à jour l'écran (messages, agenda, validations) : appelle-les pour montrer ce dont tu parles. N'invente aucun identifiant.
-10. Réponses ${channel === "voice" ? "orales : phrases courtes et naturelles, pas de listes ni de mise en forme, l'écran montre le détail" : "écrites : concises, sans titres, l'écran montre le détail"}.`;
+10. Fiches clients : pour toute question sur un client, une personne ou une entreprise (« appelle Alain », « l'adresse de la comptable »), cherche d'abord avec find_contacts puis utilise son id. Quand l'utilisateur rapporte une information sur un client (refus, accord, besoin, nouveau numéro), enregistre-la avec update_contact.
+11. Appel et itinéraire : call_contact et open_directions ouvrent l'application Téléphone ou Plans sur l'appareil de l'utilisateur ; dis « j'ouvre l'appel » ou « j'ouvre l'itinéraire », jamais « j'appelle » comme si tu parlais toi-même au client. Pour « mes rendez-vous puis l'itinéraire », utilise list_events puis open_directions avec event_id.
+12. Réponses ${channel === "voice" ? "orales : phrases courtes et naturelles, pas de listes ni de mise en forme, l'écran montre le détail" : "écrites : concises, sans titres, l'écran montre le détail"}.`;
 }

@@ -1,6 +1,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { CATEGORIES, MAIL_CATEGORIES } from "@antonio/shared";
+import { ACTION_KIND_CATEGORY, CATEGORIES, MAIL_CATEGORIES } from "@antonio/shared";
+import { setAutonomy } from "../lib/profile.js";
 import { db, schema } from "../db/client.js";
 import { AppError, audit, notFound } from "../lib/audit.js";
 import type { Actor } from "../connectors/service.js";
@@ -124,4 +125,41 @@ export async function deleteRule(actor: Actor, id: string) {
 
 export async function listRules(actor: Actor) {
   return db().select().from(schema.rules).where(eq(schema.rules.userId, actor.userId)).orderBy(desc(schema.rules.createdAt));
+}
+
+// ---------------------------------------------------------------------------
+// Mode secrétaire : réponse automatique aux demandes de rendez-vous
+// ---------------------------------------------------------------------------
+
+const MEETING_PRESET = "Secrétaire : répondre seul aux demandes de rendez-vous";
+
+async function meetingPresetRule(actor: Actor) {
+  const [r] = await db().select().from(schema.rules).where(and(eq(schema.rules.userId, actor.userId), eq(schema.rules.name, MEETING_PRESET))).orderBy(desc(schema.rules.createdAt)).limit(1);
+  return r ?? null;
+}
+
+export async function meetingAutoReplyStatus(actor: Actor) {
+  const r = await meetingPresetRule(actor);
+  return { enabled: Boolean(r && r.status === "active"), ruleId: r?.id ?? null };
+}
+
+/**
+ * Active (ou met en pause) la réponse automatique : quand une personne demande un rendez-vous,
+ * l'assistant lui répond seul avec 3 créneaux libres de votre agenda. Les exceptions (montant,
+ * sujet juridique, urgence, pièce jointe, personnes en copie, contenu suspect) restent soumises
+ * à votre validation, et la règle est limitée à 20 réponses par jour.
+ */
+export async function setMeetingAutoReply(actor: Actor, enabled: boolean) {
+  let rule = await meetingPresetRule(actor);
+  if (enabled) {
+    if (!rule || rule.status === "rejected") {
+      rule = await proposeRule(actor, { name: MEETING_PRESET, conditions: { meetingRequest: true, categories: ["to_handle"] }, action: { type: "propose_slots", durationMin: 30, daysAhead: 7, count: 3 }, exceptions: [], dailyLimit: 20 }, "user");
+    }
+    if (!rule.confirmedAt) await confirmRule(actor, rule.id);
+    else await setRuleStatus(actor, rule.id, "active");
+    await setAutonomy(actor.userId, ACTION_KIND_CATEGORY["email.reply"], "auto");
+  } else if (rule && rule.status === "active") {
+    await setRuleStatus(actor, rule.id, "paused");
+  }
+  return meetingAutoReplyStatus(actor);
 }
