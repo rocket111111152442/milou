@@ -33,11 +33,11 @@ export class ModelError extends Error {
   }
 }
 
-export async function createResponse(opts: { instructions: string; input: InputItem[]; tools: ResponsesTool[]; userId: string }): Promise<ResponsesResult> {
+export async function createResponse(opts: { instructions: string; input: InputItem[]; tools: ResponsesTool[]; userId: string; model?: string }): Promise<ResponsesResult> {
   const c = config();
   if (!c.OPENAI_API_KEY) throw new ModelError("OPENAI_API_KEY non configurée");
   const body = {
-    model: c.OPENAI_TEXT_MODEL,
+    model: opts.model ?? c.OPENAI_TEXT_MODEL,
     instructions: opts.instructions,
     input: opts.input,
     tools: opts.tools,

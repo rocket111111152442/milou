@@ -44,10 +44,15 @@ export async function recordUsage(r: {
   if (r.costMicros > 0) await maybeAlert(r.orgId, r.userId);
 }
 
-export function textCostMicros(inputTokens: number, cachedTokens: number, outputTokens: number): number {
+export function textCostMicros(inputTokens: number, cachedTokens: number, outputTokens: number, model = config().OPENAI_TEXT_MODEL): number {
   const c = config();
+  // Prix catalogue USD / million de tokens pour le modèle économique utilisé en
+  // arrière-plan. Les autres modèles gardent les prix configurés par l'opérateur.
+  const rates = model === "gpt-6-luna"
+    ? { input: 0.05, cached: 0.005, output: 0.25 }
+    : { input: c.PRICE_TEXT_INPUT_PER_M, cached: c.PRICE_TEXT_CACHED_INPUT_PER_M, output: c.PRICE_TEXT_OUTPUT_PER_M };
   const uncached = Math.max(0, inputTokens - cachedTokens);
-  return Math.round(uncached * c.PRICE_TEXT_INPUT_PER_M + cachedTokens * c.PRICE_TEXT_CACHED_INPUT_PER_M + outputTokens * c.PRICE_TEXT_OUTPUT_PER_M);
+  return Math.round(uncached * rates.input + cachedTokens * rates.cached + outputTokens * rates.output);
 }
 
 /** GPT-Live facture à la seconde ; on compte prudemment tout au tarif « actif ». */
