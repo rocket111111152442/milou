@@ -32,7 +32,7 @@ export const criteriaInput = z
 /** Input of every lead creation path (forms and assistant hand-off). Validated on the server. */
 export const leadInput = z
   .object({
-    kind: z.enum(["contact", "property", "visit", "sell", "chat_handoff"]),
+    kind: z.enum(["contact", "property", "visit", "sell", "chat_handoff", "chat_profile"]),
     fullName: z.string().trim().min(2).max(120),
     email: z.string().trim().max(200).optional().nullable(),
     phone: z.string().trim().max(40).optional().nullable(),

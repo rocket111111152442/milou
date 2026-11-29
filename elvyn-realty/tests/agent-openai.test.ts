@@ -207,4 +207,35 @@ describe("OpenAI provider", () => {
     });
     expect(c2[0]).toBe("auto");
   });
+
+  it("saves the client profile in the CRM once name and contact are given, then keeps it updated", async () => {
+    const { getDb, schema } = await import("@/lib/db");
+    const { eq } = await import("drizzle-orm");
+    const state = await store.createSession(randomUUID(), "es");
+    const profileCall = (args: Record<string, unknown>) => async () => {
+      i++;
+      if (i % 2 === 1) return completion({ tool_calls: [call("update_prospect_profile", args)] }, "tool_calls");
+      return completion({ content: "Perfecto, ¿en qué plazo piensas comprar?" });
+    };
+    let i = 0;
+    // budget only: no contact yet → nothing in the CRM
+    await mod.runTurn(state, "Hasta 300 mil dólares", "es", { type: "other" }, undefined, profileCall({ budget_max: 300000, currency: "USD", property_types: ["villa"] }) as any);
+    expect(state.contactId).toBeNull();
+    i = 0;
+    const r = await mod.runTurn(state, "Soy Ana Pérez, mi WhatsApp es +1 809 555 0199", "es", { type: "other" }, undefined, profileCall({ full_name: "Ana Pérez", whatsapp: "+1 809 555 0199" }) as any);
+    expect(r.mode).toBe("ok");
+    expect(state.contactId).toBeTruthy();
+    const db = await getDb();
+    const [c] = await db.select().from(schema.contacts).where(eq(schema.contacts.id, state.contactId!));
+    expect(c.fullName).toBe("Ana Pérez");
+    expect(c.source).toBe("chat");
+    expect(c.criteria?.budgetMax).toBe(300000);
+    // a later answer updates the same contact (no duplicate)
+    i = 0;
+    await mod.runTurn(state, "En 6 meses, al contado", "es", { type: "other" }, undefined, profileCall({ timeline: "6 meses", payment_method: "contado" }) as any);
+    const rows = await db.select().from(schema.contacts).where(eq(schema.contacts.fullName, "Ana Pérez"));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].criteria?.timeline).toBe("6 meses");
+    expect(rows[0].criteria?.paymentMethod).toBe("contado");
+  });
 });

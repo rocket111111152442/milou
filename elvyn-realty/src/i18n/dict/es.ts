@@ -410,7 +410,7 @@ const es = {
     limitReached: "Esta conversación alcanzó su límite. Puedes empezar una nueva o contactar a Elvyn directamente.",
     browse: "Ver el catálogo",
     handoffTitle: "Enviar tu solicitud a Elvyn",
-    handoffText: "Revisa tus datos. Solo se enviarán si pulsas «Enviar a Elvyn».",
+    handoffText: "Revisa tus datos y pulsa «Enviar a Elvyn» para confirmar tu solicitud.",
     promotions: "Acepto recibir novedades y promociones de Elvyn Arnaud Realty (opcional).",
     handoffSend: "Enviar a Elvyn",
     searchDone: "He tomado nota de tu solicitud y te estaré enviando opciones referentes a tu solicitud.",

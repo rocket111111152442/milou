@@ -48,12 +48,14 @@ function contextMessage(state: ChatSessionState, lang: Lang, page: PageContext):
         ? "catalogue search page"
         : "general page";
   const handoff = !state.handoff ? "not proposed" : state.handoff.status === "sent" ? "SENT: the visitor sent their request to Elvyn; a prospect record exists" : "card shown, NOT sent yet";
+  const crm = state.contactId ? "SAVED: the visitor's client profile is in Elvyn's CRM (kept up to date)" : "not saved yet (needs their name and a WhatsApp/phone or email)";
   return [
     "[Site context — written by the website, not by the visitor]",
     `Date/time in the Dominican Republic: ${now}`,
     `Page language: ${lang}`,
     `Current page: ${pageLine}`,
     `Request to Elvyn: ${handoff}`,
+    `Client profile in Elvyn's CRM: ${crm}`,
     "Calendar connected: no (visit requests stay pending confirmation by Elvyn)",
     `Office hours: ${site.hours?.en ?? "not published"}. The office is ${isOfficeOpen() ? "OPEN now" : "CLOSED now: when handing over, say Elvyn will reply on the next business day"}.`,
     `Catalogue: ${catalogMode() === "demo" ? "DEMO snapshot of 2026-11-24, not live" : "live"}`,

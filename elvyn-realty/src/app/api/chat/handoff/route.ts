@@ -3,11 +3,11 @@ import { z } from "zod";
 import { env, crmStorageConfigured } from "@/config/env";
 import { leadInput } from "@/lib/crm/lead-input";
 import { createLead } from "@/lib/crm/leads";
+import { criteriaFrom } from "@/lib/crm/chat-profile";
 import { loadSession, updateSessionState } from "@/lib/ai/store";
 import { readChatId } from "@/lib/ai/session-cookie";
 import { getListing } from "@/lib/catalog/service";
 import { clientIp, rateLimit, sameOrigin } from "@/lib/security/rate-limit";
-import type { Profile } from "@/lib/ai/tools";
 import { log } from "@/lib/log";
 
 export const runtime = "nodejs";
@@ -22,29 +22,6 @@ const body = z.object({
   visit: z.object({ type: z.enum(["physical", "virtual"]), timezone: z.string().max(60), slots: z.array(z.string().trim().min(3).max(80)).min(1).max(3) }).optional().nullable(),
 });
 
-function criteriaFrom(p: Profile) {
-  return {
-    intent: p.intent ?? undefined,
-    propertyTypes: p.property_types ?? undefined,
-    zones: p.zones ?? undefined,
-    budgetMin: p.budget_min ?? null,
-    budgetMax: p.budget_max ?? null,
-    currency: p.currency ?? null,
-    paymentMethod: p.payment_method ?? null,
-    usage: p.usage ?? null,
-    timeline: p.timeline ?? null,
-    bedrooms: p.bedrooms ?? null,
-    mustHaves: p.must_haves ?? undefined,
-    visitPreference: p.visit_preference ?? null,
-    availability: p.availability ?? null,
-    titleDeslindado: p.title_deslindado ?? null,
-    hasMortgage: p.has_mortgage ?? null,
-    expectedPrice: p.expected_price ?? null,
-    guests: p.guests ?? null,
-    dates: p.dates ?? null,
-    multipleUnits: p.multiple_units ?? null,
-  };
-}
 
 /**
  * The visitor confirms the hand-off card: only now are their details stored in the CRM.

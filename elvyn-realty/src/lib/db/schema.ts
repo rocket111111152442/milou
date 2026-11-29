@@ -70,7 +70,7 @@ export const contacts = pgTable("contacts", {
 export const inquiries = pgTable("inquiries", {
   id: serial("id").primaryKey(),
   contactId: integer("contact_id").notNull().references(() => contacts.id, { onDelete: "cascade" }),
-  kind: text("kind").notNull(), // contact | property | visit | sell | chat_handoff
+  kind: text("kind").notNull(), // contact | property | visit | sell | chat_handoff | chat_profile
   channel: text("channel").notNull(), // web_form | chat
   reason: text("reason"), // hand-off reason from the assistant
   propertySlug: text("property_slug"),

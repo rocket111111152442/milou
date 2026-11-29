@@ -5,6 +5,7 @@ import { env } from "@/config/env";
 import type { Lang } from "@/i18n/config";
 import { log } from "@/lib/log";
 import { systemPrompt } from "./prompt";
+import { syncChatProfile } from "@/lib/crm/chat-profile";
 import { correctFalseClaims, ensureBudgetQuestion, listingsAllowed, PROPERTY_TALK, typesFromText, visitorLang, ensureCards, ensureHandoff, executeTool, TOOL_DEFINITIONS, type ToolContext } from "./tools";
 import { recordUsage } from "./usage";
 import { loadTranscript, saveTurn, type ChatSessionState } from "./store";
@@ -165,6 +166,10 @@ export async function runTurnOpenAI(
       : "I can't help with that request. If you wish, you can talk to Elvyn directly."
     : finalText.trim();
   if (!refused) {
+    // Elvyn's rule: the data the visitor gave becomes a client profile in the CRM (name + contact).
+    const syncState = { ...state, profile: ctx.profile };
+    ctx.savedInCrm = await syncChatProfile(syncState);
+    state.contactId = syncState.contactId;
     await ensureCards(ctx, text);
     ensureHandoff(userText, ctx);
     const original = text;

@@ -115,6 +115,8 @@ export interface ToolContext {
   turnResults?: string[];
   /** Slugs already shown in earlier turns (not shown again as automatic cards). */
   seenBefore?: Set<string>;
+  /** The visitor's profile (name + contact) is saved in Elvyn's CRM. */
+  savedInCrm?: boolean;
 }
 
 /* ------------------------------------------------------------------ definitions */
@@ -685,6 +687,7 @@ const END = "(?![\\p{L}\\p{N}])"; // word end that also works after accented let
 // Verbs that only mean "sent to Elvyn" when the object is the request (not "te dejé las opciones abajo").
 const OBJ_ES = String.raw`[^.!?\n]{0,40}(?<![\p{L}])(visita|cita|solicitud|reserva|petición|datos|información|mensaje|a\s+Elvyn|con\s+Elvyn)`;
 const OBJ_EN = String.raw`[^.!?\n]{0,40}(?<![\p{L}])(visit|viewing|request|booking|appointment|details|information|message|to\s+Elvyn|with\s+Elvyn)`;
+const BOOKED = /(agend|reserv|confirm|program|book|schedul|arrang)/iu;
 const CLAIM_RES = [
   String.raw`(?<![\p{L}])(agendé|reservé|confirmé|programé|coordiné|notifiqué|avisé|transmití)` + END,
   String.raw`(?<![\p{L}])(dejé|envié|mandé|pasé|registré|solicité)` + END + OBJ_ES,
@@ -704,11 +707,20 @@ const CLAIM_RES = [
 export function correctFalseClaims(text: string, ctx: ToolContext, cardShown = false): string {
   if (!text || ctx.handoff?.status === "sent") return text;
   const parts = text.split(/(?<=[.!?])\s+|\n/);
-  const kept = parts.filter((p) => !CLAIM_RES.some((re) => re.test(p)));
+  // Once the profile is in the CRM, "your request reached Elvyn" is true; a booked/confirmed visit never is.
+  const kept = parts.filter((p) => !CLAIM_RES.some((re) => re.test(p)) || (ctx.savedInCrm === true && !BOOKED.test(p)));
   if (kept.length === parts.length) {
     // Whatever the wording, when the card appears the visitor reads the real next step.
     if (!cardShown) return text;
     const lang = ctx.replyLang ?? ctx.lang;
+    if (ctx.savedInCrm) {
+      const saved = {
+        es: "Tus datos ya quedaron registrados para Elvyn. En la tarjeta de abajo puedes revisarlos y confirmar tu solicitud, o escribirle por WhatsApp.",
+        en: "Your details are already registered for Elvyn. On the card below you can review them and confirm your request, or message him on WhatsApp.",
+        fr: "Tes coordonnées sont déjà enregistrées pour Elvyn. Sur la carte ci-dessous, tu peux les vérifier et confirmer ta demande, ou lui écrire sur WhatsApp.",
+      } as const;
+      return `${text.trim()}\n\n${saved[lang]}`;
+    }
     const step =
       lang === "es"
         ? "Para que Elvyn reciba tu solicitud, completa tus datos en la tarjeta de abajo y pulsa el botón de envío: hasta entonces no se le envía nada."

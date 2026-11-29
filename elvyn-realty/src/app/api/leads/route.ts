@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
     const fields = [...new Set(parsed.error.issues.map((i) => String(i.path[0] ?? "form")))];
     return NextResponse.json({ ok: false, error: "invalid", fields }, { status: 400 });
   }
-  if (parsed.data.kind === "chat_handoff") return NextResponse.json({ ok: false, error: "invalid", fields: ["kind"] }, { status: 400 });
+  if (parsed.data.kind === "chat_handoff" || parsed.data.kind === "chat_profile") return NextResponse.json({ ok: false, error: "invalid", fields: ["kind"] }, { status: 400 });
   try {
     const r = await createLead(parsed.data);
     return NextResponse.json({ ok: true, pendingConfirmation: Boolean(r.appointmentId) });

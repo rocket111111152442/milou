@@ -412,7 +412,7 @@ const en: Dict = {
     limitReached: "This conversation has reached its limit. You can start a new one or contact Elvyn directly.",
     browse: "Browse the catalogue",
     handoffTitle: "Send your request to Elvyn",
-    handoffText: "Check your details. They will only be sent if you press “Send to Elvyn”.",
+    handoffText: "Check your details and press “Send to Elvyn” to confirm your request.",
     promotions: "I agree to receive news and promotions from Elvyn Arnaud Realty (optional).",
     handoffSend: "Send to Elvyn",
     searchDone: "I've taken note of your request and will be sending you options that match it.",

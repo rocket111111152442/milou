@@ -20,6 +20,7 @@ const ACTIVITY: Record<string, string> = {
   visit_solicitada: "Visita devuelta a pendiente",
   data_differs: "Datos distintos recibidos (no sobrescritos)",
   possible_duplicate: "Posible duplicado detectado",
+  chat_profile_updated: "Perfil actualizado por el asistente Realty",
 };
 
 export default async function ProspectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {

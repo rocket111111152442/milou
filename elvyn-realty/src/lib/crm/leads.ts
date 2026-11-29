@@ -109,7 +109,7 @@ export async function createLead(input: LeadInput, opts: { chatSessionId?: strin
           city: input.city,
           language: input.language,
           howFound: input.howFound,
-          source: input.kind === "chat_handoff" ? "chat" : input.kind === "sell" ? "sell_form" : input.kind === "visit" ? "visit_form" : "web_form",
+          source: input.kind === "chat_handoff" || input.kind === "chat_profile" ? "chat" : input.kind === "sell" ? "sell_form" : input.kind === "visit" ? "visit_form" : "web_form",
           criteria,
           temperature: q.temperature,
           temperatureReason,
@@ -130,7 +130,7 @@ export async function createLead(input: LeadInput, opts: { chatSessionId?: strin
       .values({
         contactId,
         kind: input.kind,
-        channel: input.kind === "chat_handoff" || opts.chatSessionId ? "chat" : "web_form",
+        channel: input.kind === "chat_handoff" || input.kind === "chat_profile" || opts.chatSessionId ? "chat" : "web_form",
         reason: input.reason,
         propertySlug: input.property?.slug ?? null,
         propertyRef: input.property?.ref ?? null,
