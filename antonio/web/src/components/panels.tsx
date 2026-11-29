@@ -8,7 +8,7 @@ import { useApp, type PanelCard } from "../lib/app-state";
 import { ActionCard } from "./ActionCard";
 import { Card, CategoryBadge, DemoBadge, Empty, Loading, StatusBadge } from "./ui";
 import { Icon } from "./Icons";
-import { ContactDetail, ContactsCard, LinkCard } from "./contacts";
+import { ContactDetail, ContactsCard, DocumentsCard, LinkCard } from "./contacts";
 
 // ---------------------------------------------------------------------------
 // Messages
@@ -560,6 +560,8 @@ function renderCard(c: PanelCard, compact: boolean, close: () => void) {
       return <RuleProposal id={c.id} onClose={close} />;
     case "memory":
       return <MemoryProposal id={c.id} onClose={close} />;
+    case "documents":
+      return <DocumentsCard hits={c.hits} title={c.title} compact={compact} onClose={close} />;
     case "contacts":
       return <ContactsCard ids={c.ids} title={c.title} compact={compact} onClose={close} />;
     case "contact":

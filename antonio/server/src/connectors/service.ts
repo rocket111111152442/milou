@@ -7,9 +7,10 @@ import { publish } from "../realtime/hub.js";
 import { enqueue, JOBS } from "../jobs/queue.js";
 import { adapterFor } from "./registry.js";
 import { type ConnectionRow, type EventMeta, type MessageMeta, ProviderError } from "./types.js";
-import { providerConfigured } from "../config.js";
+import { config, providerConfigured } from "../config.js";
 import { assertPlanUsage } from "../billing/service.js";
 import { MAIL_PRESETS, verifyMailbox, type ImapSettings } from "./imap/adapter.js";
+import { CALENDAR_PRESETS, verifyCalendar, type CaldavSettings } from "./caldav/adapter.js";
 
 export interface Actor {
   userId: string;
@@ -32,7 +33,12 @@ export function toConnectionDTO(c: ConnectionRow): ConnectionDTO {
   return {
     id: c.id,
     provider: c.provider as ProviderId,
-    providerLabel: c.provider === "imap" ? (MAIL_PRESETS[String(c.providerSettings?.preset)]?.label ?? "E-mail (IMAP)") : adapterFor(c.provider).label,
+    providerLabel:
+      c.provider === "imap"
+        ? (MAIL_PRESETS[String(c.providerSettings?.preset)]?.label ?? "E-mail (IMAP)")
+        : c.provider === "caldav"
+          ? (CALENDAR_PRESETS[String(c.providerSettings?.preset)]?.label ?? "Agenda (CalDAV)")
+          : adapterFor(c.provider).label,
     accountEmail: c.accountEmail,
     status: c.status as ConnectionDTO["status"],
     capabilities: c.capabilities as Capability[],
@@ -174,6 +180,50 @@ export async function connectMailbox(
   return connection;
 }
 
+/** Agendas CalDAV (iCloud, Yahoo, Fastmail, Nextcloud…). */
+export async function connectCalendar(actor: Actor, input: { email: string; password: string; preset: string; username?: string; serverUrl?: string }) {
+  const email = input.email.trim().toLowerCase();
+  const [existing] = await db()
+    .select()
+    .from(schema.connections)
+    .where(and(eq(schema.connections.userId, actor.userId), eq(schema.connections.provider, "caldav"), eq(schema.connections.accountEmail, email)));
+  if (!existing || existing.status === "revoked") await assertPlanUsage(actor.userId, "connection");
+  const preset = CALENDAR_PRESETS[input.preset];
+  const settings: CaldavSettings = { preset: preset ? input.preset : "custom", serverUrl: preset?.serverUrl ?? input.serverUrl ?? "", username: input.username?.trim() || email };
+  const localTest = config().NODE_ENV === "test" && /^http:\/\/127\.0\.0\.1[:/]/.test(settings.serverUrl);
+  if (!/^https:\/\//.test(settings.serverUrl) && !localTest) throw badRequest("Indiquez l'adresse https:// du serveur d'agenda.");
+  try {
+    await verifyCalendar(settings, input.password);
+  } catch (e) {
+    const kind = e instanceof ProviderError ? e.kind : "unknown";
+    throw new AppError(400, "calendar_refused", kind === "auth" ? "Identifiant ou mot de passe refusé. Pour iCloud et Yahoo, utilisez un mot de passe d'application." : `Connexion à l'agenda impossible : ${(e as Error).message}`);
+  }
+  const values = {
+    orgId: actor.orgId,
+    userId: actor.userId,
+    provider: "caldav",
+    accountEmail: email,
+    status: "active",
+    grantedScopes: [] as string[],
+    capabilities: adapterFor("caldav").capabilitiesFromScopes([]),
+    accessTokenEnc: encryptSecret(input.password),
+    refreshTokenEnc: null,
+    tokenExpiresAt: null,
+    providerSettings: settings as unknown as Record<string, unknown>,
+    lastError: null,
+    updatedAt: new Date(),
+  };
+  const [connection] = await db()
+    .insert(schema.connections)
+    .values(values)
+    .onConflictDoUpdate({ target: [schema.connections.userId, schema.connections.provider, schema.connections.accountEmail], set: { ...values, syncState: {} } })
+    .returning();
+  await audit("connection.authorized", { orgId: actor.orgId, userId: actor.userId, meta: { provider: "caldav", preset: settings.preset, connectionId: connection.id } });
+  await enqueue(JOBS.syncConnection, { connectionId: connection.id });
+  await publish(actor.userId, { type: "connection.changed", connectionId: connection.id });
+  return connection;
+}
+
 // ---------------------------------------------------------------------------
 // Jetons
 // ---------------------------------------------------------------------------
@@ -182,7 +232,7 @@ export async function accessTokenFor(conn: ConnectionRow, forceRefresh = false):
   if (conn.provider === "demo") return "demo";
   if (conn.status === "revoked") throw new ProviderError("Connexion révoquée", "auth");
   // Boîte IMAP : le « jeton » est le mot de passe chiffré, sans expiration ni rafraîchissement.
-  if (conn.provider === "imap") {
+  if (conn.provider === "imap" || conn.provider === "caldav") {
     if (!conn.accessTokenEnc) throw new ProviderError("Mot de passe de la boîte manquant", "auth");
     return decryptSecret(conn.accessTokenEnc);
   }
@@ -222,8 +272,8 @@ export async function withToken<T>(conn: ConnectionRow, fn: (token: string) => P
   try {
     return await fn(token);
   } catch (e) {
-    if (e instanceof ProviderError && e.kind === "auth" && conn.provider === "imap") {
-      await markConnection(conn, "expired", "Mot de passe refusé par le serveur mail : reconnectez la boîte.");
+    if (e instanceof ProviderError && e.kind === "auth" && (conn.provider === "imap" || conn.provider === "caldav")) {
+      await markConnection(conn, "expired", "Mot de passe refusé par le serveur : reconnectez le compte.");
       throw e;
     }
     if (e instanceof ProviderError && e.kind === "auth" && conn.provider !== "demo") {

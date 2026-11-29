@@ -38,6 +38,8 @@ const CAPABILITY_SCOPES: Record<Capability, string[]> = {
   "mail.delete_permanent": ["Mail.ReadWrite"],
   "calendar.read": ["Calendars.Read"],
   "calendar.write": ["Calendars.ReadWrite"],
+  // Fichiers OneDrive et sites SharePoint accessibles à l'utilisateur (lecture seule).
+  "files.read": ["Files.Read.All", "Sites.Read.All"],
 };
 
 /** En-têtes communs : identifiants immuables et heures en UTC. */
@@ -196,6 +198,7 @@ export const microsoftAdapter: ProviderAdapter = {
     if (has("Mail.Send")) caps.push("mail.send");
     if (has("Calendars.Read") || has("Calendars.ReadWrite")) caps.push("calendar.read");
     if (has("Calendars.ReadWrite")) caps.push("calendar.write");
+    if (has("Files.Read.All") || has("Files.Read")) caps.push("files.read");
     return caps;
   },
 
@@ -327,6 +330,20 @@ export const microsoftAdapter: ProviderAdapter = {
       text: m.body?.contentType === "html" ? htmlToText(raw) : raw,
       attachments: att.value.map((a) => ({ name: a.name, size: a.size, mimeType: a.contentType })),
     };
+  },
+
+  async searchFiles(_conn, token, query) {
+    const r = await fetchJson<{ value: { hitsContainers: { hits?: { resource: { name?: string; webUrl?: string; lastModifiedDateTime?: string; file?: { mimeType?: string } } }[] }[] }[] }>(`${GRAPH}/search/query`, {
+      method: "POST",
+      token,
+      body: JSON.stringify({ requests: [{ entityTypes: ["driveItem"], query: { queryString: query }, from: 0, size: 10 }] }),
+    });
+    return r.value.flatMap((v) => v.hitsContainers.flatMap((h) => h.hits ?? [])).map((h) => ({
+      name: h.resource.name ?? "Document",
+      url: h.resource.webUrl ?? "",
+      modifiedAt: h.resource.lastModifiedDateTime ?? null,
+      kind: h.resource.file?.mimeType?.split("/").pop() ?? null,
+    })).filter((d) => d.url);
   },
 
   async searchMail(_conn, token, query) {

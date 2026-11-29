@@ -61,6 +61,7 @@ export function ConnectButtons() {
       </div>)}
     </div>
     <MailboxConnect />
+    <CalendarConnect />
     <Disclosure title="Choisir les autorisations">
       <p className="small muted">Modifiables à tout moment.</p>
       <div className="permission-list">{CAPABILITIES.filter(c => c !== "mail.delete_permanent").map(c => <label className="check" key={c}><input type="checkbox" checked={caps.includes(c)} onChange={() => setCaps(x => x.includes(c) ? x.filter(y => y !== c) : [...x, c])} />{CAPABILITY_LABELS[c]}</label>)}</div>
@@ -75,6 +76,8 @@ const MAIL_PRESETS = [
   { id: "hostinger", label: "Hostinger Mail" },
   { id: "ovh", label: "OVH" },
   { id: "ionos", label: "IONOS" },
+  { id: "icloud", label: "iCloud Mail" },
+  { id: "yahoo", label: "Yahoo Mail" },
   { id: "custom", label: "Autre (IMAP)" },
 ] as const;
 
@@ -102,9 +105,42 @@ export function MailboxConnect() {
         <input className="input" required placeholder="Serveur SMTP (ex. smtp.exemple.fr)" value={f.smtpHost} onChange={(e) => setF({ ...f, smtpHost: e.target.value })} />
         <input className="input" required inputMode="numeric" placeholder="Port" value={f.smtpPort} onChange={(e) => setF({ ...f, smtpPort: e.target.value })} />
       </div>}
-      <p className="tiny muted">C’est le mot de passe de la boîte mail (celui du webmail {label}), pas celui de votre compte d’hébergement. Il est vérifié puis chiffré. Les envois restent soumis à vos validations.</p>
+      <p className="tiny muted">{f.preset === "icloud" ? "iCloud exige un mot de passe pour app : appleid.apple.com → Connexion et sécurité → Mots de passe pour app." : f.preset === "yahoo" ? "Yahoo exige un mot de passe d’application : Compte Yahoo → Sécurité → Générer un mot de passe d’application." : `C’est le mot de passe de la boîte mail (celui du webmail ${label}), pas celui de votre compte d’hébergement.`} Il est vérifié puis chiffré. Les envois restent soumis à vos validations.</p>
       {connect.error && <div className="danger-box" role="alert">{(connect.error as Error).message}</div>}
       <button className="btn primary" disabled={connect.isPending}>{connect.isPending ? "Vérification auprès du serveur…" : `Connecter ${label}`}</button>
+    </form>}
+  </div>;
+}
+
+const CAL_PRESETS = [
+  { id: "icloud", label: "iCloud Calendar", help: "Identifiant Apple + mot de passe pour app (appleid.apple.com → Connexion et sécurité → Mots de passe pour app)." },
+  { id: "yahoo", label: "Yahoo Agenda", help: "Adresse Yahoo + mot de passe d’application (Compte Yahoo → Sécurité)." },
+  { id: "fastmail", label: "Fastmail", help: "Adresse Fastmail + mot de passe d’application." },
+  { id: "custom", label: "Autre (CalDAV)", help: "Adresse CalDAV fournie par votre hébergeur (Nextcloud, OVH, Synology…)." },
+] as const;
+
+/** Agendas CalDAV : iCloud, Yahoo, Fastmail, Nextcloud… */
+export function CalendarConnect() {
+  const { toast } = useApp();
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ preset: "icloud", email: "", password: "", serverUrl: "" });
+  const connect = useMutation({
+    mutationFn: () => api("/api/connections/calendar", { body: { email: f.email, password: f.password, preset: f.preset, ...(f.preset === "custom" ? { serverUrl: f.serverUrl } : {}) } }),
+    onSuccess: () => { setOpen(false); setF({ ...f, password: "" }); void queryClient.invalidateQueries(); toast("Agenda connecté. Première synchronisation en cours."); },
+  });
+  const preset = CAL_PRESETS.find((p) => p.id === f.preset)!;
+  return <div className="provider-tile mailbox-tile">
+    <span className="provider-mark caldav" aria-hidden="true">📅</span>
+    <div className="grow"><strong>iCloud, Yahoo et autres agendas</strong><p className="small muted">Rendez-vous, disponibilités et création d’événements</p></div>
+    <button className="btn primary small" onClick={() => setOpen((v) => !v)}>{open ? "Fermer" : "Connecter"}</button>
+    {open && <form className="mailbox-form" onSubmit={(e) => { e.preventDefault(); connect.mutate(); }}>
+      <div className="chips">{CAL_PRESETS.map((p) => <button type="button" key={p.id} className={`chip ${f.preset === p.id ? "active" : ""}`} onClick={() => setF({ ...f, preset: p.id })}>{p.label}</button>)}</div>
+      <input className="input" type="email" required autoComplete="username" placeholder="Identifiant (adresse e-mail)" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+      <input className="input" type="password" required autoComplete="current-password" placeholder="Mot de passe d’application" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+      {f.preset === "custom" && <input className="input" type="url" required placeholder="https://… (adresse CalDAV)" value={f.serverUrl} onChange={(e) => setF({ ...f, serverUrl: e.target.value })} />}
+      <p className="tiny muted">{preset.help} Le mot de passe est vérifié puis chiffré.</p>
+      {connect.error && <div className="danger-box" role="alert">{(connect.error as Error).message}</div>}
+      <button className="btn primary" disabled={connect.isPending}>{connect.isPending ? "Vérification auprès du serveur…" : `Connecter ${preset.label}`}</button>
     </form>}
   </div>;
 }
@@ -140,21 +176,21 @@ export function ConnectionsPage() {
     {conns.isLoading ? <Loading /> : conns.isError ? <Card><div className="card-body row wrap" role="alert">Vos comptes n’ont pas pu être chargés.<button className="btn small" onClick={() => void conns.refetch()}>Réessayer</button></div></Card> : conns.data?.connections.map(c => <Card key={c.id}>
       <div className="card-body stack-16">
         <div className="connected-heading">
-          <span className={`provider-mark ${c.provider === "imap" ? "hostinger" : c.provider}`} aria-hidden="true">{c.isDemo ? "✦" : c.provider === "google" ? "G" : c.provider === "imap" ? "H" : "▦"}</span>
+          <span className={`provider-mark ${c.provider === "imap" ? "hostinger" : c.provider}`} aria-hidden="true">{c.isDemo ? "✦" : c.provider === "google" ? "G" : c.provider === "imap" ? "@" : c.provider === "caldav" ? "📅" : "▦"}</span>
           <div className="grow account-identity"><strong>{c.accountEmail}</strong><p className="small muted">{c.providerLabel}{c.lastSyncAt ? ` · Mis à jour ${fmtRelative(c.lastSyncAt)}` : " · Synchronisation en attente"}</p></div>
           {c.isDemo && <DemoBadge />}
           <span className={`badge ${c.status === "active" ? "ok" : "wait"}`}>{c.status === "active" ? "Connecté" : c.status === "expired" ? "À reconnecter" : "À vérifier"}</span>
         </div>
         {c.lastError && <p className="small" role="alert">La synchronisation a rencontré un problème. Réessayez ou reconnectez ce compte.</p>}
         <div className="row wrap">
-          {c.status !== "active" && c.provider === "imap" && <span className="small muted">Mot de passe refusé : reconnectez la boîte ci-dessous.</span>}
-          {c.status !== "active" && !c.isDemo && c.provider !== "imap" && <button className="btn primary small" disabled={extend.isPending} onClick={() => extend.mutate({ c, cap: c.capabilities[0] ?? "mail.read" })}>Reconnecter</button>}
+          {c.status !== "active" && (c.provider === "imap" || c.provider === "caldav") && <span className="small muted">Mot de passe refusé : reconnectez le compte ci-dessous.</span>}
+          {c.status !== "active" && !c.isDemo && c.provider !== "imap" && c.provider !== "caldav" && <button className="btn primary small" disabled={extend.isPending} onClick={() => extend.mutate({ c, cap: c.capabilities[0] ?? "mail.read" })}>Reconnecter</button>}
           <button className="btn small" onClick={() => sync.mutate(c.id)} disabled={sync.isPending}>{sync.isPending ? "Actualisation…" : "Actualiser"}</button>
         </div>
         <Disclosure title="Gérer les accès">
           <div className="permission-list">{CAPABILITIES.map(cap => {
             const has = c.capabilities.includes(cap);
-            return <div key={cap} className="spread permission-row"><span className="small">{CAPABILITY_LABELS[cap]}</span>{has ? <span className="badge ok">Autorisé</span> : !c.isDemo && c.provider !== "imap" && cap !== "mail.delete_permanent" ? <button className="btn small" disabled={extend.isPending} onClick={() => extend.mutate({ c, cap })}>Autoriser<span className="sr-only"> {CAPABILITY_LABELS[cap]}</span></button> : <span className="small muted">Non autorisé</span>}</div>;
+            return <div key={cap} className="spread permission-row"><span className="small">{CAPABILITY_LABELS[cap]}</span>{has ? <span className="badge ok">Autorisé</span> : !c.isDemo && c.provider !== "imap" && c.provider !== "caldav" && cap !== "mail.delete_permanent" ? <button className="btn small" disabled={extend.isPending} onClick={() => extend.mutate({ c, cap })}>Autoriser<span className="sr-only"> {CAPABILITY_LABELS[cap]}</span></button> : <span className="small muted">Non autorisé</span>}</div>;
           })}</div>
           {c.lastError && <Disclosure title="Détail du problème"><p className="small connection-error">{c.lastError}</p></Disclosure>}
           <button className="btn ghost danger small" disabled={remove.isPending} onClick={() => { if (confirm(`Déconnecter ${c.accountEmail} ? Les autorisations seront révoquées et les données locales de ce compte supprimées.`)) remove.mutate(c.id); }}>Déconnecter ce compte</button>

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { directionsUrl, telHref, type ServerEvent, type UIEvent, type ViewId } from "@antonio/shared";
+import { directionsUrl, telHref, type DocumentHit, type ServerEvent, type UIEvent, type ViewId } from "@antonio/shared";
 import { api, queryClient } from "./api";
 
 // ---------------------------------------------------------------------------
@@ -35,6 +35,7 @@ export type PanelCard =
   | { key: string; kind: "rule"; id: string }
   | { key: string; kind: "memory"; id: string }
   | { key: string; kind: "contacts"; ids: string[]; title: string }
+  | { key: string; kind: "documents"; hits: DocumentHit[]; title: string }
   | { key: string; kind: "contact"; id: string }
   | { key: string; kind: "link"; link: "call" | "directions"; label: string; href: string };
 
@@ -71,6 +72,8 @@ function cardFromEvent(e: UIEvent): PanelCard | null {
       return { key: `rule:${e.id}`, kind: "rule", id: e.id };
     case "show_memory_proposal":
       return { key: `memory:${e.id}`, kind: "memory", id: e.id };
+    case "show_documents":
+      return { key: `documents:${e.title ?? ""}`, kind: "documents", hits: e.hits, title: e.title ?? "Documents" };
     case "show_contacts":
       return { key: `contacts:${e.title ?? ""}`, kind: "contacts", ids: e.ids, title: e.title ?? "Clients" };
     case "focus_contact":

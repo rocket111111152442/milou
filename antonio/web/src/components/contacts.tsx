@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
-import { directionsUrl, telHref, type ContactDetailDTO, type ContactDTO } from "@antonio/shared";
+import { directionsUrl, telHref, type ContactDetailDTO, type ContactDTO, type DocumentHit } from "@antonio/shared";
 import { api, queryClient } from "../lib/api";
 import { fmtDateTime, fmtRelative } from "../lib/format";
 import { isAppleDevice, useApp } from "../lib/app-state";
 import { Card, Empty, Loading } from "./ui";
 import { Icon } from "./Icons";
+import { PushContactButtons } from "./apps";
 
 const initials = (c: Pick<ContactDTO, "name" | "email">) =>
   (c.name ?? c.email)
@@ -84,6 +85,7 @@ export function ContactDetail({ id, compact, onClose }: { id: string; compact?: 
         </div>
       </div>
       {!compact && <ContactActions c={c} />}
+      {!compact && <PushContactButtons contactId={c.id} />}
       {editing ? (
         <form className="contact-form" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
           {FIELDS.map((f) => <label key={f.key}><span>{f.label}</span><input className="input" value={form[f.key] ?? ""} placeholder={f.placeholder} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} /></label>)}
@@ -143,6 +145,26 @@ export function LinkCard({ link, label, href, onClose }: { link: "call" | "direc
         <span className="link-card-icon">{link === "call" ? <Icon.Phone width={26} height={26} /> : <Icon.Route width={26} height={26} />}</span>
         <div><strong>{label}</strong><p>{link === "call" ? "L’appel s’ouvre sur votre téléphone. Touchez le bouton s’il ne s’est pas lancé." : "L’itinéraire s’ouvre dans votre application de cartes."}</p></div>
         <a className={`glow-button ${link === "call" ? "call" : "route"}`} href={href} target={link === "call" ? undefined : "_blank"} rel="noopener noreferrer">{link === "call" ? "Appeler" : "Y aller"}</a>
+      </div>
+    </Card>
+  );
+}
+
+export function DocumentsCard({ hits, title, compact, onClose }: { hits: DocumentHit[]; title: string; compact?: boolean; onClose: () => void }) {
+  return (
+    <Card compact={compact} title={`${title} · ${hits.length}`} actions={<button className="btn ghost icon small" onClick={onClose} aria-label="Fermer"><Icon.Close /></button>}>
+      <div className="card-body">
+        {hits.length === 0 ? <Empty>Aucun document trouvé.</Empty> : (
+          <div className="doc-list">
+            {hits.map((h, i) => (
+              <motion.a key={h.url} className="doc-row" href={h.url} target="_blank" rel="noopener noreferrer" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.04, 0.4) }}>
+                <span className={`doc-badge ${h.source}`}>{(h.kind ?? "doc").slice(0, 4).toUpperCase()}</span>
+                <span className="doc-main"><strong>{h.name}</strong><small>{h.source === "google" ? "Google Drive" : "OneDrive / SharePoint"} · {h.account}{h.modifiedAt ? ` · ${fmtRelative(h.modifiedAt)}` : ""}</small></span>
+                <span aria-hidden>↗</span>
+              </motion.a>
+            ))}
+          </div>
+        )}
       </div>
     </Card>
   );

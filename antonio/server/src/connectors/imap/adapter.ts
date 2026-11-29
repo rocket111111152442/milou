@@ -24,6 +24,8 @@ export const MAIL_PRESETS: Record<string, { label: string; imapHost: string; ima
   hostinger: { label: "Hostinger Mail", imapHost: "imap.hostinger.com", imapPort: 993, smtpHost: "smtp.hostinger.com", smtpPort: 465 },
   ovh: { label: "OVH Mail", imapHost: "ssl0.ovh.net", imapPort: 993, smtpHost: "ssl0.ovh.net", smtpPort: 465 },
   ionos: { label: "IONOS Mail", imapHost: "imap.ionos.fr", imapPort: 993, smtpHost: "smtp.ionos.fr", smtpPort: 465 },
+  icloud: { label: "iCloud Mail", imapHost: "imap.mail.me.com", imapPort: 993, smtpHost: "smtp.mail.me.com", smtpPort: 587 },
+  yahoo: { label: "Yahoo Mail", imapHost: "imap.mail.yahoo.com", imapPort: 993, smtpHost: "smtp.mail.yahoo.com", smtpPort: 465 },
 };
 
 const CAPS: Capability[] = ["mail.read", "mail.draft", "mail.send", "mail.modify"];
@@ -87,6 +89,7 @@ function smtp(settings: ImapSettings, password: string) {
     host: settings.smtpHost,
     port: settings.smtpPort,
     secure: settings.smtpPort === 465,
+    requireTLS: settings.smtpPort === 587,
     auth: { user: settings.username, pass: password },
     connectionTimeout: 20_000,
     socketTimeout: 60_000,

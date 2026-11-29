@@ -7,6 +7,7 @@ import { useApp, useMe } from "../lib/app-state";
 import { Card, Disclosure, Loading, PageHead } from "../components/ui";
 import { Icon } from "../components/Icons";
 import { usePublicStatus } from "./Landing";
+import { AppsSection } from "../components/apps";
 
 interface Billing { enabled: boolean; creditBalanceMicros: number; subscription: { requestedPlan: string; plan: string | null; status: string; cancelAtPeriodEnd: boolean; hasCustomer: boolean; complimentary?: boolean } | null }
 export function BillingPage() {
@@ -133,10 +134,6 @@ export function IntegrationsPage() {
       {q.isLoading ? <Loading /> : q.isError ? <p role="alert">Impossible de charger vos accès. <button className="btn small" onClick={() => void q.refetch()}>Réessayer</button></p> : <div className="stack-12">{q.data?.tokens.map(token => <div className="spread" key={token.id}><div><strong className="small">{token.name}</strong><p className="tiny muted">{token.revokedAt ? "Révoqué" : `Expire le ${new Date(token.expiresAt).toLocaleDateString("fr-FR")}`}</p></div>{!token.revokedAt && <button className="btn small ghost" disabled={revoke.isPending} onClick={() => revoke.mutate(token.id)}>Révoquer</button>}</div>)}</div>}
       {revoke.error && <div className="danger-box" role="alert">{(revoke.error as Error).message}</div>}
     </div></Card>
-    <Card title="Prochainement" collapsible><div className="card-body stack-12">
-      <p className="small muted">Ces connexions sont prévues. Elles ne sont pas encore disponibles.</p>
-      <div className="chips">{["HubSpot", "Pipedrive", "Salesforce", "Notion", "Google Drive", "OneDrive", "SharePoint", "Todoist", "Asana", "iCloud", "Yahoo", "Agendas CalDAV"].map(tool => <span className="badge" key={tool}>{tool}</span>)}</div>
-      <Link className="btn small" style={{ alignSelf: "flex-start" }} to="/taches">Exporter mes tâches →</Link>
-    </div></Card>
+    <Card title="Applications"><div className="card-body"><AppsSection /></div></Card>
   </div>;
 }

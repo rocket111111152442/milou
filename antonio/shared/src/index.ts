@@ -150,6 +150,7 @@ export const CAPABILITIES = [
   "mail.delete_permanent",
   "calendar.read",
   "calendar.write",
+  "files.read",
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -161,9 +162,10 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   "mail.delete_permanent": "Suppression définitive",
   "calendar.read": "Lecture du calendrier",
   "calendar.write": "Création et modification de rendez-vous",
+  "files.read": "Recherche dans vos documents (Drive, OneDrive, SharePoint)",
 };
 
-export type ProviderId = "google" | "microsoft" | "demo" | "imap";
+export type ProviderId = "google" | "microsoft" | "demo" | "imap" | "caldav";
 export type ConnectionStatus = "active" | "expired" | "error" | "revoked";
 
 export interface ConnectionDTO {
@@ -310,6 +312,7 @@ export type UIEvent =
   | { type: "show_memory_proposal"; id: string }
   | { type: "open_view"; view: ViewId }
   | { type: "show_contacts"; ids: string[]; title?: string }
+  | { type: "show_documents"; hits: DocumentHit[]; title?: string }
   | { type: "focus_contact"; id: string }
   /** Lien à ouvrir sur l'appareil : appel (tel:) ou itinéraire (application Plans / Maps). */
   | { type: "open_link"; kind: "call" | "directions"; label: string; phone?: string; destination?: string }
@@ -492,3 +495,35 @@ export function directionsUrl(destination: string, apple: boolean) {
   return apple ? `https://maps.apple.com/?daddr=${d}&dirflg=d` : `https://www.google.com/maps/dir/?api=1&destination=${d}&travelmode=driving`;
 }
 export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
+
+export interface DocumentHit {
+  name: string;
+  url: string;
+  modifiedAt: string | null;
+  source: "google" | "microsoft";
+  account: string;
+  kind: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Applications connectées (CRM, tâches, notes)
+// ---------------------------------------------------------------------------
+
+export const APP_IDS = ["hubspot", "pipedrive", "salesforce", "notion", "todoist", "asana"] as const;
+export type AppId = (typeof APP_IDS)[number];
+
+export interface AppIntegrationDTO {
+  app: AppId;
+  label: string;
+  kind: "crm" | "tasks" | "notes";
+  auth: "token" | "oauth";
+  available: boolean;
+  connected: boolean;
+  status: string | null;
+  accountLabel: string | null;
+  autoPush: boolean;
+  lastSyncAt: string | null;
+  lastError: string | null;
+  tokenHelp: string;
+  needsPage?: boolean;
+}

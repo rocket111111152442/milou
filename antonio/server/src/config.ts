@@ -50,6 +50,10 @@ const schema = z.object({
 
   MICROSOFT_CLIENT_ID: z.string().optional(),
   MICROSOFT_CLIENT_SECRET: z.string().optional(),
+  /** Salesforce : « Connected App » créée par l'administrateur Salesforce (OAuth). */
+  SALESFORCE_CLIENT_ID: z.string().optional(),
+  SALESFORCE_CLIENT_SECRET: z.string().optional(),
+  SALESFORCE_LOGIN_URL: z.string().url().default("https://login.salesforce.com"),
   MICROSOFT_TENANT: z.string().default("common"),
 
   /** Destinataires autorisés pour les envois en environnement de test (séparés par des virgules). */

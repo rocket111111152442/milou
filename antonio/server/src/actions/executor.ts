@@ -176,6 +176,9 @@ async function perform(action: ActionRow, conn: ConnectionRow | null): Promise<P
       })
       .returning();
     await publish(userId, { type: "tasks.changed" });
+    // Copie dans Todoist / Asana si l'envoi automatique est activé (sans bloquer la création).
+    const { autoPushTask } = await import("../apps/service.js");
+    await autoPushTask(task).catch(() => undefined);
     return { providerResult: { taskId: task.id } };
   }
   if (kind === "task.complete") {

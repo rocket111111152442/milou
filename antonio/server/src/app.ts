@@ -22,6 +22,7 @@ import { webhookRoutes } from "./routes/webhooks.js";
 import { billingRoutes } from "./routes/billing.js";
 import { integrationRoutes } from "./routes/integrations.js";
 import { contactRoutes } from "./routes/contacts.js";
+import { appRoutes } from "./routes/apps.js";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -98,6 +99,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(billingRoutes);
   await app.register(integrationRoutes);
   await app.register(contactRoutes);
+  await app.register(appRoutes);
 
   // En production, le serveur sert aussi l'interface compilée (web/dist).
   const here = dirname(fileURLToPath(import.meta.url));

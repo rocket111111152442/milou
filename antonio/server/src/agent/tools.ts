@@ -13,6 +13,10 @@ import { confirmRule, proposeRule, ruleInputSchema } from "../rules/service.js";
 import { emailsIn, looksLikeInjection } from "../mail/analysis.js";
 import { getPool } from "../db/client.js";
 import { getContact, listContacts, updateContact } from "../contacts/service.js";
+import { adapterFor } from "../connectors/registry.js";
+import { withToken } from "../connectors/service.js";
+import type { AppId, DocumentHit } from "@antonio/shared";
+import { exportTasksToApp, pushContactToApp } from "../apps/service.js";
 
 /**
  * Outils exposés au modèle. Ils LISENT les données autorisées ou PROPOSENT des
@@ -269,6 +273,21 @@ export const TOOL_DEFINITIONS: { name: string; description: string; parameters: 
     description: "Ouvre une vue de l'application.",
     parameters: { type: "object", properties: { view: { type: "string", enum: [...VIEWS] } }, required: ["view"], additionalProperties: false },
   },  {
+    name: "search_documents",
+    description: "Cherche des documents (devis, contrats, présentations…) dans Google Drive, OneDrive et SharePoint des comptes connectés avec l'autorisation Documents. Renvoie nom, lien et date.",
+    parameters: { type: "object", properties: { query: { type: "string", description: "Mots du titre ou du contenu" } }, required: ["query"], additionalProperties: false },
+  },
+  {
+    name: "push_contact_to_app",
+    description: "Envoie ou met à jour une fiche client dans une application connectée (HubSpot, Pipedrive, Salesforce, Notion). Uniquement si l'utilisateur le demande.",
+    parameters: { type: "object", properties: { contact_id: { type: "string" }, app: { type: "string", enum: ["hubspot", "pipedrive", "salesforce", "notion"] } }, required: ["contact_id", "app"], additionalProperties: false },
+  },
+  {
+    name: "push_tasks_to_app",
+    description: "Envoie les tâches ouvertes de Waverti dans Todoist ou Asana (sans doublon). Uniquement si l'utilisateur le demande.",
+    parameters: { type: "object", properties: { app: { type: "string", enum: ["todoist", "asana"] } }, required: ["app"], additionalProperties: false },
+  },
+  {
     name: "find_contacts",
     description: "Cherche dans les fiches clients (nom, e-mail, entreprise, notes). Renvoie téléphone, adresse, besoins et date du dernier échange. Sans texte : les clients les plus récents.",
     parameters: { type: "object", properties: { query: { type: "string", description: "Nom, prénom, entreprise ou e-mail (ex. « Alain », « la comptable »)" } }, additionalProperties: false },
@@ -677,6 +696,42 @@ export async function runTool(name: string, args: Json, ctx: ToolContext): Promi
     case "show_view": {
       const view = args.view as ViewId;
       return res({ opened: view }, [{ type: "open_view", view }]);
+    }
+    case "search_documents": {
+      const conns = (await db().select().from(schema.connections).where(and(eq(schema.connections.userId, actor.userId), eq(schema.connections.status, "active")))).filter((c) => c.capabilities.includes("files.read"));
+      if (!conns.length) return res({ error: "Aucun compte n'a l'autorisation Documents. L'utilisateur peut l'ajouter dans Connexions (Google ou Microsoft → Autoriser « Recherche dans vos documents »)." }, [{ type: "open_view", view: "connections" }]);
+      const hits: DocumentHit[] = [];
+      const failures: string[] = [];
+      for (const c of conns) {
+        const adapter = adapterFor(c.provider);
+        if (!adapter.searchFiles) continue;
+        try {
+          const found = await withToken(c, (t) => adapter.searchFiles!(c, t, String(args.query ?? "")));
+          hits.push(...found.map((f) => ({ ...f, source: c.provider as DocumentHit["source"], account: c.accountEmail })));
+        } catch (e) {
+          failures.push(`${c.accountEmail} : ${(e as Error).message}`);
+        }
+      }
+      hits.sort((a, b) => (b.modifiedAt ?? "").localeCompare(a.modifiedAt ?? ""));
+      return res(
+        { count: hits.length, documents: hits.slice(0, 15).map((h) => ({ name: h.name, url: h.url, modified: h.modifiedAt ? formatDateTimeFr(new Date(h.modifiedAt), tz) : null, source: h.source === "google" ? "Google Drive" : "OneDrive / SharePoint" })), failures },
+        [{ type: "show_documents", hits: hits.slice(0, 15), title: `Documents : ${args.query}` }],
+      );
+    }
+    case "push_contact_to_app": {
+      try {
+        const r = await pushContactToApp(actor, args.app as AppId, args.contact_id as string);
+        return res({ done: true, ...r }, [{ type: "focus_contact", id: args.contact_id as string }]);
+      } catch (e) {
+        return res({ error: (e as Error).message });
+      }
+    }
+    case "push_tasks_to_app": {
+      try {
+        return res({ done: true, ...(await exportTasksToApp(actor, args.app as AppId)) });
+      } catch (e) {
+        return res({ error: (e as Error).message });
+      }
     }
     case "find_contacts": {
       const list = await listContacts(actor, (args.query as string) || undefined, 10);

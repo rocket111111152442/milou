@@ -6,7 +6,7 @@ import { actorOf } from "../app.js";
 import { config, providerConfigured, apiPublicUrl } from "../config.js";
 import { db, schema } from "../db/client.js";
 import { allDescriptors } from "../connectors/registry.js";
-import { completeOAuth, connectMailbox, disconnect, getOwnedConnection, startOAuth, syncConnection, toConnectionDTO } from "../connectors/service.js";
+import { completeOAuth, connectCalendar, connectMailbox, disconnect, getOwnedConnection, startOAuth, syncConnection, toConnectionDTO } from "../connectors/service.js";
 import { createDemoConnection } from "../connectors/demo/seed.js";
 import { enqueue, JOBS } from "../jobs/queue.js";
 
@@ -73,6 +73,20 @@ export async function connectionRoutes(app: FastifyInstance) {
       })
       .parse(req.body);
     const conn = await connectMailbox(actorOf(req), body);
+    return { connection: toConnectionDTO(conn) };
+  });
+
+  app.post("/api/connections/calendar", { config: { rateLimit: { max: 8, timeWindow: "5 minutes" } } }, async (req) => {
+    const body = z
+      .object({
+        email: z.string().trim().email().max(200),
+        password: z.string().min(1).max(500),
+        preset: z.string().max(30).default("icloud"),
+        username: z.string().max(200).optional(),
+        serverUrl: z.string().trim().url().max(300).optional(),
+      })
+      .parse(req.body);
+    const conn = await connectCalendar(actorOf(req), body);
     return { connection: toConnectionDTO(conn) };
   });
 

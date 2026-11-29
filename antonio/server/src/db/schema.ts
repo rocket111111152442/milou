@@ -447,6 +447,40 @@ export const contacts = pgTable(
   (t) => [uniqueIndex("contacts_user_email").on(t.userId, t.email), index("contacts_user_last").on(t.userId, t.lastMessageAt)],
 );
 
+/** Applications connectées par clé personnelle ou OAuth (CRM, tâches, notes). */
+export const appIntegrations = pgTable(
+  "app_integrations",
+  {
+    id: id(),
+    orgId: uuid("org_id").notNull(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    app: text("app").notNull(),
+    status: text("status").notNull().default("active"),
+    accountLabel: text("account_label"),
+    tokenEnc: text("token_enc"),
+    refreshTokenEnc: text("refresh_token_enc"),
+    settings: jsonb("settings").$type<Record<string, unknown>>().notNull().default({}),
+    lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("app_integrations_user_app").on(t.userId, t.app)],
+);
+
+/** Correspondance entre un élément Waverti (fiche, tâche) et son équivalent dans l'application. */
+export const appLinks = pgTable(
+  "app_links",
+  {
+    integrationId: uuid("integration_id").notNull().references(() => appIntegrations.id, { onDelete: "cascade" }),
+    localType: text("local_type").notNull(),
+    localId: uuid("local_id").notNull(),
+    remoteId: text("remote_id").notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.integrationId, t.localType, t.localId] })],
+);
+
 export const templates = pgTable("templates", {
   id: id(),
   orgId: uuid("org_id").notNull(),

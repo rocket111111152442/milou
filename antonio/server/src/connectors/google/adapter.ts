@@ -42,6 +42,7 @@ const S = {
   full: "https://mail.google.com/",
   calRead: "https://www.googleapis.com/auth/calendar.readonly",
   calEvents: "https://www.googleapis.com/auth/calendar.events",
+  driveMeta: "https://www.googleapis.com/auth/drive.metadata.readonly",
 };
 
 const CAPABILITY_SCOPES: Record<Capability, string[]> = {
@@ -53,6 +54,7 @@ const CAPABILITY_SCOPES: Record<Capability, string[]> = {
   "mail.delete_permanent": [S.full],
   "calendar.read": [S.calRead],
   "calendar.write": [S.calEvents],
+  "files.read": [S.driveMeta],
 };
 
 function redirectUri() {
@@ -232,6 +234,7 @@ export const googleAdapter: ProviderAdapter = {
     if (fullMail) caps.push("mail.delete_permanent");
     if (has(S.calRead) || has(S.calEvents) || has("https://www.googleapis.com/auth/calendar")) caps.push("calendar.read");
     if (has(S.calEvents) || has("https://www.googleapis.com/auth/calendar")) caps.push("calendar.write");
+    if (has(S.driveMeta) || has("https://www.googleapis.com/auth/drive.readonly") || has("https://www.googleapis.com/auth/drive")) caps.push("files.read");
     return caps;
   },
 

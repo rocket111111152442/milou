@@ -99,7 +99,12 @@ export async function recordContactFromMessage(msg: MessageRow, text: string, ex
       })
       .onConflictDoNothing({ target: [schema.contacts.userId, schema.contacts.email] })
       .returning();
-    if (row) return row;
+    if (row) {
+      // Nouvelle fiche : envoyée aux CRM / Notion connectés en envoi automatique.
+      const { autoPushContact } = await import("../apps/service.js");
+      await autoPushContact({ userId: msg.userId, orgId: msg.orgId }, row.id).catch(() => undefined);
+      return row;
+    }
     return recordContactFromMessage(msg, text, extracted); // créé en parallèle : on enrichit
   }
   const locked = new Set(existing.lockedFields);
@@ -206,4 +211,23 @@ export async function deleteContact(actor: Actor, id: string) {
   const c = await ownedContact(actor, id);
   await db().delete(schema.contacts).where(eq(schema.contacts.id, c.id));
   return { ok: true };
+}
+
+/** Import depuis un CRM : crée la fiche si elle n'existe pas, complète seulement les champs vides. */
+export async function importContact(actor: Actor, input: { email: string; name: string | null; company: string | null; phone: string | null; address: string | null }) {
+  const email = input.email.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return false;
+  const [existing] = await db().select().from(schema.contacts).where(and(eq(schema.contacts.userId, actor.userId), eq(schema.contacts.email, email)));
+  if (!existing) {
+    const [row] = await db()
+      .insert(schema.contacts)
+      .values({ orgId: actor.orgId, userId: actor.userId, email, name: input.name, company: input.company ?? companyFromEmail(email), phone: input.phone, address: input.address })
+      .onConflictDoNothing({ target: [schema.contacts.userId, schema.contacts.email] })
+      .returning();
+    return Boolean(row);
+  }
+  const set: Partial<Record<"name" | "company" | "phone" | "address", string>> = {};
+  for (const k of ["name", "company", "phone", "address"] as const) if (!existing[k] && input[k]) set[k] = input[k]!;
+  if (Object.keys(set).length) await db().update(schema.contacts).set({ ...set, updatedAt: new Date() }).where(eq(schema.contacts.id, existing.id));
+  return false;
 }

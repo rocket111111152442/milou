@@ -135,6 +135,9 @@ export interface ProviderAdapter {
   updateEvent(conn: ConnectionRow, token: string, providerEventId: string, patch: Partial<NewEvent>): Promise<EventMeta>;
   cancelEvent(conn: ConnectionRow, token: string, providerEventId: string, notify: boolean): Promise<void>;
 
+  /** Recherche de documents (Drive, OneDrive, SharePoint) si la capacité files.read est accordée. */
+  searchFiles?(conn: ConnectionRow, token: string, query: string): Promise<{ name: string; url: string; modifiedAt: string | null; kind: string | null }[]>;
+
   /** Abonnement aux notifications (webhooks) si disponible. */
   subscribe?(conn: ConnectionRow, token: string): Promise<Record<string, unknown>>;
   unsubscribe?(conn: ConnectionRow, token: string): Promise<void>;
