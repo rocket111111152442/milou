@@ -351,3 +351,16 @@ describe("funnel: data collection after properties", () => {
     expect(ensureNextQuestion("Ok.", ctx({ ...b, timeline: "x", payment_method: "y", usage: "z", full_name: "Ana", email: "a@b.co" }), "ok")).toBe("Ok.");
   });
 });
+
+describe("budget safety net", () => {
+  it("reads the budget the visitor stated", async () => {
+    const { budgetFromText } = await import("@/lib/ai/tools");
+    expect(budgetFromText("Hasta 400 mil dólares")).toEqual({ amount: 400000, currency: "USD" });
+    expect(budgetFromText("unos 300k")).toEqual({ amount: 300000, currency: "USD" });
+    expect(budgetFromText("1.5 millones de pesos")).toEqual({ amount: 1500000, currency: "DOP" });
+    expect(budgetFromText("US$ 250,000")).toEqual({ amount: 250000, currency: "USD" });
+    expect(budgetFromText("250,000 USD")).toEqual({ amount: 250000, currency: "USD" });
+    expect(budgetFromText("3 habitaciones")).toBeNull();
+    expect(budgetFromText("500 m2")).toBeNull();
+  });
+});

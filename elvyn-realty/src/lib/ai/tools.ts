@@ -117,6 +117,8 @@ export interface ToolContext {
   seenBefore?: Set<string>;
   /** The visitor's profile (name + contact) is saved in Elvyn's CRM. */
   savedInCrm?: boolean;
+  /** Everything the visitor wrote in this conversation (earlier messages + this one). */
+  visitorText?: string;
 }
 
 /* ------------------------------------------------------------------ definitions */
@@ -760,7 +762,7 @@ export function listingsAllowed(ctx: ToolContext, userText: string, previousRepl
   const p = ctx.profile;
   if (ctx.pageSlug || ctx.handoff?.status === "sent") return true;
   if (p.budget_max || p.budget_min || p.expected_price || p.intent === "sell") return true;
-  if (FIGURE.test(userText) || WANTS_LISTINGS.test(userText)) return true;
+  if (FIGURE.test(userText) || FIGURE.test(ctx.visitorText ?? "") || WANTS_LISTINGS.test(userText)) return true;
   return asksBudget(previousReply); // budget asked and answered without a figure: never block
 }
 
@@ -777,7 +779,7 @@ export function ensureBudgetQuestion(text: string, ctx: ToolContext, userText: s
   if (!text || ctx.handoff?.status === "sent") return text;
   const p = ctx.profile;
   if (p.budget_max || p.budget_min || p.expected_price || p.intent === "sell") return text;
-  if (FIGURE.test(userText)) return text; // a figure was just given
+  if (FIGURE.test(userText) || FIGURE.test(ctx.visitorText ?? "")) return text; // a figure was given
   const typeKnown = Boolean(p.property_types?.length || ctx.requestedTypes?.length || LAND_WORDS.test(userText) || BUILT_WORDS.test(userText));
   if (!typeKnown) return text;
   if (asksBudget(text) || asksBudget(previousReply)) return text;
@@ -812,13 +814,40 @@ export function ensureNextQuestion(text: string, ctx: ToolContext, userText: str
   const p = ctx.profile;
   if (p.intent === "sell" || p.intent === "rent") return text;
   const shown = ctx.cards.length > 0 || (ctx.seenBefore?.size ?? 0) > 0;
-  if (!shown || !(p.budget_max || p.budget_min)) return text;
+  if (!shown || !(p.budget_max || p.budget_min || FIGURE.test(ctx.visitorText ?? userText))) return text;
   const lang = ctx.replyLang ?? ctx.lang;
-  const said = (k: keyof typeof SAID) => SAID[k].test(userText);
+  const said = (k: keyof typeof SAID) => SAID[k].test(`${ctx.visitorText ?? ""}\n${userText}`);
   let next: keyof typeof NEXT_Q | null = null;
   if (!p.timeline && !said("timeline")) next = "timeline";
   else if (!p.payment_method && !said("payment")) next = "payment";
   else if (!p.usage && !said("usage")) next = "usage";
   else if (!(p.full_name && (p.whatsapp || p.email))) next = "contact";
   return next ? `${text.trim()}\n\n**${NEXT_Q[next][lang]}**` : text;
+}
+
+/** Visitor messages carrying profile data (amounts, timeline, payment, use, contact details). */
+export const PROFILE_INFO = new RegExp(
+  [FIGURE.source, SAID.timeline.source, SAID.payment.source, SAID.usage.source, String.raw`[\w.+-]+@[\w-]+\.[\w.]+`, String.raw`\+?\d[\d\s().-]{6,}\d`].join("|"),
+  "iu",
+);
+
+/**
+ * Safety net for the CRM profile: when the visitor states a budget and the model did not save it,
+ * the amount is read from the message ("hasta 400 mil dólares", "300k", "1.2 millones de pesos").
+ */
+export function budgetFromText(t: string): { amount: number; currency: "USD" | "DOP" | "EUR" } | null {
+  const m = t.match(/(\d+(?:[.,]\d+)*)\s*(mill[oó]n(?:es)?|millions?|k|mil(?![\p{L}])|m(?![\p{L}²2]))?\s*(?:de\s+)?(us\$|usd|d[oó]lares|dollars|\$|rd\$|pesos|dop|€|eur|euros)?/iu);
+  if (!m) return null;
+  const raw = m[1];
+  const unit = (m[2] ?? "").toLowerCase();
+  const cur = (m[3] ?? "").toLowerCase();
+  if (!unit && !cur && !/\d{4,}/.test(raw.replace(/[.,]/g, ""))) return null;
+  const grouped = /^\d{1,3}([.,]\d{3})+$/.test(raw);
+  let n = grouped ? Number(raw.replace(/[.,]/g, "")) : Number(raw.replace(",", "."));
+  if (!Number.isFinite(n) || n <= 0) return null;
+  if (unit === "k" || unit === "mil") n *= 1_000;
+  else if (unit) n *= 1_000_000;
+  if (n < 1_000) return null;
+  const currency = /rd\$|pesos|dop/.test(cur) ? "DOP" : /€|eur/.test(cur) ? "EUR" : "USD";
+  return { amount: Math.round(n), currency };
 }

@@ -6,7 +6,7 @@ import type { Lang } from "@/i18n/config";
 import { log } from "@/lib/log";
 import { systemPrompt } from "./prompt";
 import { syncChatProfile } from "@/lib/crm/chat-profile";
-import { correctFalseClaims, ensureBudgetQuestion, ensureNextQuestion, listingsAllowed, PROPERTY_TALK, typesFromText, visitorLang, ensureCards, ensureHandoff, executeTool, TOOL_DEFINITIONS, type ToolContext } from "./tools";
+import { budgetFromText, PROFILE_INFO, correctFalseClaims, ensureBudgetQuestion, ensureNextQuestion, listingsAllowed, PROPERTY_TALK, typesFromText, visitorLang, ensureCards, ensureHandoff, executeTool, TOOL_DEFINITIONS, type ToolContext } from "./tools";
 import { recordUsage } from "./usage";
 import { loadTranscript, saveTurn, type ChatSessionState } from "./store";
 import type { PageContext, TurnResult } from "./agent";
@@ -69,6 +69,10 @@ export async function runTurnOpenAI(
   // Stored rows hold the OpenAI message itself in `content`.
   const replay = compactHistory(history.map((h) => ((h as unknown as { content: unknown }).content ?? h) as ChatCompletionMessageParam));
   const previousReply = [...replay].reverse().find((m) => m.role === "assistant" && typeof m.content === "string" && m.content)?.content as string | undefined;
+  ctx.visitorText = replay
+    .filter((m) => m.role === "user" && typeof m.content === "string")
+    .map((m) => m.content as string)
+    .join("\n");
   ctx.listingsAllowed = listingsAllowed(ctx, userText, previousReply ?? "");
   let finalText = "";
   let refused = false;
@@ -86,7 +90,7 @@ export async function runTurnOpenAI(
           messages: [{ role: "system" as const, content: systemPrompt() }, ...replay, ...newMessages.map((m) => m.raw)],
           tools: OPENAI_TOOLS,
           // A visitor talking about a property gets a real search first, never an answer from memory.
-          tool_choice: lastRound ? ("none" as const) : round === 0 && ctx.listingsAllowed && PROPERTY_TALK.test(userText) ? ("required" as const) : ("auto" as const),
+          tool_choice: lastRound ? ("none" as const) : round === 0 && ((ctx.listingsAllowed && PROPERTY_TALK.test(userText)) || PROFILE_INFO.test(userText)) ? ("required" as const) : ("auto" as const),
           parallel_tool_calls: true,
           // Same key for every visitor: the long, identical prefix (rules + knowledge base + tools) is billed at the cached rate.
           prompt_cache_key: "elvyn-assistant",
@@ -166,6 +170,11 @@ export async function runTurnOpenAI(
       : "I can't help with that request. If you wish, you can talk to Elvyn directly."
     : finalText.trim();
   if (!refused) {
+    // A budget the visitor stated but the model did not save still reaches the profile.
+    if (!ctx.profile.budget_max && !ctx.profile.budget_min && ctx.profile.intent !== "sell") {
+      const b = budgetFromText(userText);
+      if (b) Object.assign(ctx.profile, { budget_max: b.amount, currency: ctx.profile.currency ?? b.currency });
+    }
     // Elvyn's rule: the data the visitor gave becomes a client profile in the CRM (name + contact).
     const syncState = { ...state, profile: ctx.profile };
     ctx.savedInCrm = await syncChatProfile(syncState);
