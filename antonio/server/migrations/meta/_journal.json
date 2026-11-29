@@ -29,6 +29,13 @@
       "when": 1795555500000,
       "tag": "0003_api_credit_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795950000000,
+      "tag": "0004_complimentary_plan",
+      "breakpoints": true
     }
   ]
 }

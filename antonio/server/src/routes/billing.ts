@@ -7,14 +7,15 @@ import { actorOf } from "../app.js";
 import { config, providerConfigured } from "../config.js";
 import { db, schema } from "../db/client.js";
 import { AppError } from "../lib/audit.js";
-import { apiCreditBalance, billingEnabled, checkoutFor, creditTopupFor, grantTopupFromSession, stripeClient, subscriptionFor, refreshSubscription, upgradeSubscriptionFor } from "../billing/service.js";
+import { apiCreditBalance, billingEnabled, checkoutFor, creditTopupFor, grantTopupFromSession, stripeClient, subscriptionFor, refreshSubscription, upgradeSubscriptionFor, effectiveSubscription, redeemComplimentaryCode } from "../billing/service.js";
 
 export async function billingRoutes(app: FastifyInstance) {
   app.get("/api/public/status", async () => ({ billingEnabled: billingEnabled(), offers: OFFERS, services: { ai: providerConfigured("openai"), voice: providerConfigured("openai"), google: providerConfigured("google"), microsoft: providerConfigured("microsoft"), automationApi: true } }));
   app.get("/api/billing", async (req) => {
     const user = actorOf(req);
-    const row = await subscriptionFor(user.userId);
-    return { enabled: billingEnabled(), offers: OFFERS, creditBalanceMicros: await apiCreditBalance(user.userId), subscription: row ? { requestedPlan: row.requestedPlan, plan: row.plan, status: row.status, cancelAtPeriodEnd: row.cancelAtPeriodEnd, hasCustomer: Boolean(row.stripeCustomerId) } : null };
+    const stored = await subscriptionFor(user.userId);
+    const row = stored ? effectiveSubscription(stored) : null;
+    return { enabled: billingEnabled(), offers: OFFERS, creditBalanceMicros: await apiCreditBalance(user.userId), subscription: row ? { requestedPlan: row.requestedPlan, plan: row.plan, status: row.status, cancelAtPeriodEnd: row.complimentaryPlan ? false : row.cancelAtPeriodEnd, hasCustomer: Boolean(row.stripeCustomerId), complimentary: Boolean(row.complimentaryPlan) } : null };
   });
   app.put("/api/billing/preference", async (req) => {
     const user = actorOf(req);
@@ -29,6 +30,10 @@ export async function billingRoutes(app: FastifyInstance) {
   app.post("/api/billing/upgrade", { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } }, async (req) => {
     const { plan, requestId } = z.object({ plan: z.enum(PLAN_IDS), requestId: z.string().uuid() }).parse(req.body);
     return upgradeSubscriptionFor(actorOf(req), plan, requestId);
+  });
+  app.post("/api/billing/redeem", { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } }, async (req) => {
+    const { code } = z.object({ code: z.string().min(1).max(64) }).parse(req.body);
+    return redeemComplimentaryCode(actorOf(req).userId, code);
   });
   app.post("/api/billing/topup-checkout", { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } }, async (req) => {
     const { euros, requestId } = z.object({ euros: z.union([z.literal(20), z.literal(50), z.literal(100)]), requestId: z.string().uuid() }).parse(req.body);

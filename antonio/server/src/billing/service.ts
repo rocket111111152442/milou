@@ -108,6 +108,7 @@ export async function usablePlanPrice(stripe: Stripe, planId: PlanId): Promise<S
 export async function upgradeSubscriptionFor(user: { userId: string }, planId: PlanId, requestId: string, client?: Stripe) {
   if (!billingEnabled()) throw new AppError(503, "billing_unavailable", "Les abonnements ne sont pas encore ouverts.");
   const row = await subscriptionFor(user.userId);
+  if (row?.complimentaryPlan) throw new AppError(400, "complimentary_plan", "Votre compte bénéficie déjà de l’offre la plus complète.");
   if (!row?.stripeSubscriptionId || !["active", "trialing"].includes(row.status)) {
     throw new AppError(400, "subscription_required", "Activez d’abord un abonnement pour le modifier.");
   }
@@ -187,8 +188,23 @@ export async function subscriptionFor(userId: string) {
   const [row] = await db().select().from(schema.subscriptions).where(eq(schema.subscriptions.userId, userId));
   return row ?? null;
 }
+
+/** Une offre offerte prime sur l'abonnement Stripe : elle reste active même si Stripe est résilié. */
+export function effectiveSubscription<T extends { plan: string | null; status: string; complimentaryPlan: string | null }>(row: T): T {
+  return row.complimentaryPlan ? { ...row, plan: row.complimentaryPlan, status: "active" } : row;
+}
+
+const COMPLIMENTARY_CODE = "paffpaffouiouipaff";
+export async function redeemComplimentaryCode(userId: string, code: string) {
+  if (code.trim().toLowerCase() !== COMPLIMENTARY_CODE) throw new AppError(400, "invalid_code", "Ce code n’est pas valide.");
+  const top = OFFERS.reduce((best, p) => (p.euros > best.euros ? p : best));
+  await db().insert(schema.subscriptions).values({ userId, requestedPlan: top.id, complimentaryPlan: top.id })
+    .onConflictDoUpdate({ target: schema.subscriptions.userId, set: { complimentaryPlan: top.id, requestedPlan: top.id, updatedAt: new Date() } });
+  return { ok: true, plan: top.id };
+}
 export async function paidOffer(userId: string) {
-  const subscription = await subscriptionFor(userId);
+  const row = await subscriptionFor(userId);
+  const subscription = row ? effectiveSubscription(row) : null;
   if (!subscription || !["active", "trialing"].includes(subscription.status)) throw new AppError(402, "subscription_required", "Choisissez un abonnement actif dans votre espace Abonnement.");
   return offerFor(subscription.plan);
 }
@@ -233,6 +249,7 @@ export async function checkoutFor(user: { userId: string; email: string }, planI
   return db().transaction(async (tx) => {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext('waverti_checkout'), hashtext(${user.userId}))`);
   const [row] = await tx.select().from(schema.subscriptions).where(eq(schema.subscriptions.userId, user.userId));
+  if (row?.complimentaryPlan) throw new AppError(409, "complimentary_plan", "Votre compte bénéficie déjà de l’offre la plus complète, sans paiement.");
   if (row && ["active", "trialing", "past_due", "unpaid"].includes(row.status)) throw new AppError(409, "subscription_exists", "Gérez votre abonnement existant depuis le portail de facturation.");
   const stripe = client ?? stripeClient();
   await ensureSubscriptionPromoCode(stripe);

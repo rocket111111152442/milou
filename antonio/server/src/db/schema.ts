@@ -112,6 +112,8 @@ export const subscriptions = pgTable("subscriptions", {
   stripeCustomerId: text("stripe_customer_id").unique(),
   stripeSubscriptionId: text("stripe_subscription_id").unique(),
   cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+  /** Offre accordée gratuitement et sans limite de durée ; Stripe ne la modifie jamais. */
+  complimentaryPlan: text("complimentary_plan"),
   updatedAt: updatedAt(),
 });
 
