@@ -311,3 +311,19 @@ describe("funnel: budget question", () => {
     expect(held.lastSearch).toBeUndefined();
   });
 });
+
+describe("automatic cards", () => {
+  it("follow the listings the reply names and are not repeated from earlier turns", async () => {
+    const { getInventory } = await import("@/lib/catalog/service");
+    const { ensureCards, toCard } = await import("@/lib/ai/tools");
+    const inv = (await getInventory()).filter((l) => toCard(l, "es", "").price);
+    const [a, b, c] = inv;
+    const base = () => ({ lang: "es" as const, pageSlug: null, profile: {}, seenSlugs: new Set<string>(), handoff: null, cards: [] as any[], executed: new Map(), turnResults: [a.slug, b.slug, c.slug], lastSearch: [a.slug, b.slug, c.slug] });
+    const ctx1 = base();
+    await ensureCards(ctx1, `La mejor es la de ${toCard(b, "es", "").price}.`);
+    expect(ctx1.cards.map((x) => x.slug)).toEqual([b.slug]);
+    const ctx2 = { ...base(), seenBefore: new Set([b.slug]) };
+    await ensureCards(ctx2, `Sigue siendo la de ${toCard(b, "es", "").price}.`);
+    expect(ctx2.cards).toHaveLength(0);
+  });
+});

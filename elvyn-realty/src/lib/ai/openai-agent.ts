@@ -56,6 +56,7 @@ export async function runTurnOpenAI(
     pageSlug: page.type === "listing" ? (page.slug ?? null) : null,
     profile: { ...state.profile },
     seenSlugs: new Set(state.seenSlugs),
+    seenBefore: new Set(state.seenSlugs),
     handoff: state.handoff,
     cards: [],
     executed: new Map(),

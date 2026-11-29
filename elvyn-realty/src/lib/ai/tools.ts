@@ -113,6 +113,8 @@ export interface ToolContext {
   searchHeld?: boolean;
   /** Every slug returned by this turn's searches (cards follow the listings the reply names). */
   turnResults?: string[];
+  /** Slugs already shown in earlier turns (not shown again as automatic cards). */
+  seenBefore?: Set<string>;
 }
 
 /* ------------------------------------------------------------------ definitions */
@@ -596,6 +598,8 @@ export async function ensureCards(ctx: ToolContext, text: string): Promise<void>
     .map((slug) => inv.find((x) => x.slug === slug))
     .filter((l): l is NonNullable<typeof l> => Boolean(l && mentionedIn(l, text, ctx.lang)));
   if (named.length) {
+    // The reply only recalls listings shown in an earlier turn: no duplicate cards.
+    if (ctx.seenBefore && named.every((l) => ctx.seenBefore!.has(l.slug))) return;
     for (const l of named.slice(0, 3)) ctx.cards.push(toCard(l, ctx.lang, ""));
     return;
   }
