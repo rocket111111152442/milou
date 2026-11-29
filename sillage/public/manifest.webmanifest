@@ -1,0 +1,22 @@
+{
+  "name": "Sillage — secrétaire IA",
+  "short_name": "Sillage",
+  "description": "Votre secrétaire IA : emails, fiches clients, agenda, appels et itinéraires.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07070c",
+  "theme_color": "#07070c",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Mes rendez-vous du jour", "url": "/?q=Quels%20sont%20mes%20rendez-vous%20aujourd%27hui%20%3F" },
+    { "name": "Mes emails", "url": "/?q=Qu%27est-ce%20qui%20est%20arriv%C3%A9%20dans%20mes%20mails%20%3F" }
+  ]
+}

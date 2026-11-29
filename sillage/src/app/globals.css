@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+}
+
+html, body { background: #07070c; color: #e9e8f5; }
+body { min-height: 100svh; -webkit-font-smoothing: antialiased; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+::selection { background: rgba(139, 92, 246, 0.45); }
+* { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.12) transparent; }
+
+@layer components {
+  .glass { background: rgba(20, 20, 31, 0.62); border: 1px solid rgba(255, 255, 255, 0.07); box-shadow: 0 1px 0 rgba(255,255,255,0.04) inset, 0 20px 60px -30px rgba(0,0,0,0.8); }
+  .glass-strong { background: rgba(13, 13, 22, 0.97); border: 1px solid rgba(255, 255, 255, 0.08); }
+  .label { @apply font-mono text-[0.66rem] uppercase tracking-[0.18em] text-white/40; }
+  .chip { @apply inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[0.75rem] text-white/75; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-[0.95rem] font-medium transition active:scale-[0.97]; }
+  .btn-ghost { @apply btn border border-white/10 bg-white/[0.04] text-white/85 hover:bg-white/[0.08]; }
+  .grad-text { background: linear-gradient(100deg, #c4b5fd 0%, #67e8f9 45%, #f9a8d4 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .field { @apply w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-[0.95rem] text-white outline-none transition placeholder:text-white/30 focus:border-violet/60 focus:bg-white/[0.06]; }
+}
+
+/* ---------- aurore : seules des transformations sont animées (léger pour le processeur) ---------- */
+.aurora-blob { position: absolute; border-radius: 9999px; will-change: transform; animation: drift 26s ease-in-out infinite alternate; }
+@keyframes drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(6vw, -4vh, 0) scale(1.15); }
+  100% { transform: translate3d(-5vw, 5vh, 0) scale(0.92); }
+}
+
+/* ---------- l'orbe ---------- */
+.orb { position: relative; border-radius: 9999px; isolation: isolate; }
+.orb-spin { position: absolute; inset: 0; border-radius: inherit; background: conic-gradient(from 0deg, #8b5cf6, #22d3ee, #a3e635, #fbbf24, #f472b6, #8b5cf6); animation: spin 9s linear infinite; will-change: transform; }
+.orb-glow { position: absolute; inset: -18%; border-radius: inherit; background: conic-gradient(from 90deg, #8b5cf6, #22d3ee, #f472b6, #8b5cf6); filter: blur(28px); opacity: 0.55; animation: spin 14s linear infinite reverse; will-change: transform; }
+.orb-core { position: absolute; inset: 7%; border-radius: inherit; background: radial-gradient(circle at 32% 28%, rgba(255,255,255,0.9), rgba(255,255,255,0.15) 18%, rgba(12,12,22,0.25) 45%, rgba(7,7,12,0.92) 72%); }
+.orb-sheen { position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(circle at 70% 80%, rgba(34,211,238,0.35), transparent 45%); mix-blend-mode: screen; }
+.orb[data-state="listening"] .orb-spin { animation-duration: 2.4s; }
+.orb[data-state="listening"] .orb-glow { opacity: 0.9; animation-duration: 4s; }
+.orb[data-state="thinking"] .orb-spin { animation-duration: 1.2s; }
+.orb[data-state="thinking"] .orb-core { animation: breathe 1.2s ease-in-out infinite; }
+.orb[data-state="speaking"] .orb-core { animation: breathe 0.9s ease-in-out infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(0.9); } }
+
+.ring { position: absolute; inset: 0; border-radius: 9999px; border: 1px solid rgba(196, 181, 253, 0.35); animation: ring 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
+@keyframes ring { from { transform: scale(1); opacity: 0.8; } to { transform: scale(1.9); opacity: 0; } }
+
+.shimmer { background: linear-gradient(90deg, rgba(255,255,255,0.35) 0%, #fff 40%, rgba(255,255,255,0.35) 80%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 1.6s linear infinite; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-blob, .orb-spin, .orb-glow, .ring, .shimmer, .orb-core { animation: none !important; }
+}
