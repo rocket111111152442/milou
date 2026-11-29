@@ -160,7 +160,7 @@ describe("OpenAI provider", () => {
     const state = await store.createSession(randomUUID(), "en");
     let i = 0;
     let lastTool = "";
-    const r = await mod.runTurn(state, "Do you have land for sale?", "en", { type: "other" }, undefined, async (p: any) => {
+    const r = await mod.runTurn(state, "Show me land for sale", "en", { type: "other" }, undefined, async (p: any) => {
       i++;
       if (i === 1) return completion({ tool_calls: [call("search_properties", { operation: "sale", property_types: ["land"], location: null, budget_min: null, budget_max: null, currency: "USD", bedrooms_min: null, bathrooms_min: null, condition: "any", keywords: null, sort: "recent", limit: 3 })] }, "tool_calls");
       if (i === 2) {
@@ -191,12 +191,20 @@ describe("OpenAI provider", () => {
   it("forces a tool call on the first round when the visitor talks about a property", async () => {
     const state = await store.createSession(randomUUID(), "es");
     const choices: unknown[] = [];
-    await mod.runTurn(state, "Busco un apartamento en Punta Cana", "es", { type: "other" }, undefined, async (p: any) => {
+    await mod.runTurn(state, "Busco un apartamento en Punta Cana hasta 200 mil dólares", "es", { type: "other" }, undefined, async (p: any) => {
       choices.push(p.tool_choice);
       if (choices.length === 1) return completion({ tool_calls: [call("search_properties", { operation: "sale", property_types: ["apartment"], location: "Punta Cana", budget_min: null, budget_max: null, currency: "USD", bedrooms_min: null, bathrooms_min: null, condition: "any", keywords: null, sort: "recent", limit: 3 })] }, "tool_calls");
       return completion({ content: "Te muestro opciones." });
     });
     expect(choices[0]).toBe("required");
     expect(choices[1]).toBe("auto");
+    // before the budget step (Elvyn's method) the search is not forced
+    const s2 = await store.createSession(randomUUID(), "es");
+    const c2: unknown[] = [];
+    await mod.runTurn(s2, "Busco una villa en Cabrera", "es", { type: "other" }, undefined, async (p: any) => {
+      c2.push(p.tool_choice);
+      return completion({ content: "¿Cuántas habitaciones buscas y te gustaría con piscina?" });
+    });
+    expect(c2[0]).toBe("auto");
   });
 });

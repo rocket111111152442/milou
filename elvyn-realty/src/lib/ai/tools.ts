@@ -104,6 +104,15 @@ export interface ToolContext {
   replyLang?: "es" | "en" | "fr";
   /** Closest listings found by a broader search when a search had no exact match. */
   alternatives?: { change: string; slugs: string[] };
+  /**
+   * Elvyn's funnel: false while the visitor has not reached the budget step (listings are held back
+   * and the search only reports how many exist). Undefined = no gate.
+   */
+  listingsAllowed?: boolean;
+  /** Set when a search was held back by the funnel during this turn. */
+  searchHeld?: boolean;
+  /** Every slug returned by this turn's searches (cards follow the listings the reply names). */
+  turnResults?: string[];
 }
 
 /* ------------------------------------------------------------------ definitions */
@@ -394,12 +403,25 @@ export async function executeTool(name: string, rawInput: unknown, ctx: ToolCont
         const limit = Math.min(Math.max(i.limit || 4, 1), 6);
         const items = await getInventory();
         const matches = await runSearch(items, i);
+        if (ctx.listingsAllowed === false && !i.budget_max && !i.budget_min) {
+          // Elvyn's method: details, then budget, then listings. Report only how many exist.
+          ctx.searchHeld = true;
+          return {
+            content: JSON.stringify({
+              status: "held_until_budget",
+              available_matches: matches.length,
+              instruction:
+                "Do not show or describe listings yet (Elvyn's method). If there are matches, you may say we have options. Ask the next funnel question: the type-specific details if not asked yet, otherwise the exact budget question. If there are 0 matches, follow the 'catalogue has nothing' path.",
+            }),
+          };
+        }
         if (i.property_types?.length) ctx.requestedTypes = [...new Set([...(ctx.requestedTypes ?? []), ...i.property_types])];
         const shown = matches.slice(0, limit);
         shown.forEach((l) => ctx.seenSlugs.add(l.slug));
         // A search without any criterion (no type, place, budget, size or feature) shows no automatic cards.
         const hasCriteria = Boolean(i.property_types?.length || i.location || i.budget_min || i.budget_max || i.keywords || i.bedrooms_min || i.bathrooms_min);
         if (hasCriteria) ctx.lastSearch = shown.map((l) => l.slug);
+        ctx.turnResults = [...new Set([...(ctx.turnResults ?? []), ...shown.map((l) => l.slug)])];
         const result: Record<string, unknown> = {
           total_matches: matches.length,
           listings: shown.map((l) => compact(l, ctx.lang)),
@@ -569,6 +591,14 @@ export function ensureHandoff(userText: string, ctx: ToolContext): void {
 export async function ensureCards(ctx: ToolContext, text: string): Promise<void> {
   if (ctx.cards.length || !text) return;
   const inv = await getInventory().catch(() => []);
+  // Cards follow the listings the reply actually names (by price or title), so text and cards agree.
+  const named = (ctx.turnResults ?? [])
+    .map((slug) => inv.find((x) => x.slug === slug))
+    .filter((l): l is NonNullable<typeof l> => Boolean(l && mentionedIn(l, text, ctx.lang)));
+  if (named.length) {
+    for (const l of named.slice(0, 3)) ctx.cards.push(toCard(l, ctx.lang, ""));
+    return;
+  }
   if (ctx.lastSearch?.length) {
     for (const slug of ctx.lastSearch.slice(0, 3)) {
       const l = inv.find((x) => x.slug === slug);
@@ -584,6 +614,18 @@ export async function ensureCards(ctx: ToolContext, text: string): Promise<void>
       if (l) ctx.cards.push(toCard(l, ctx.lang, label));
     }
   }
+}
+
+
+/** True when the reply names this listing: its exact price, or the start of its title. */
+function mentionedIn(l: ListingSummary, text: string, lang: Lang): boolean {
+  const price = toCard(l, lang, "").price?.replace(/\D/g, "");
+  if (price && price.length >= 4) {
+    const figures = (text.match(/\d[\d.,]*\d/g) ?? []).map((f) => f.replace(/\D/g, ""));
+    if (figures.includes(price)) return true;
+  }
+  const head = fold(l.title.split(/[:|–—,(]| - /)[0]).trim();
+  return head.length >= 10 && fold(text).includes(head);
 }
 
 function altLabel(change: string, lang: "es" | "en" | "fr"): string {
@@ -685,6 +727,23 @@ const BUDGET_Q = {
   fr: "Pour trouver ta propriété idéale, quel est ton budget maximum ?",
 } as const;
 // Phrasings that actually ASK the visitor for their budget (a passing mention of "presupuesto" does not count).
+const FIGURE = /\d[\d.,\s]*(k|mil|000|usd|us\$|\$|dólares|dolares|dollars|pesos|rd\$|€|millón|millones|million)/i;
+// Type-specific details of step 2 (bedrooms, size, pool, view, gated residence…).
+const DETAILS = /(?<![\p{L}])(habitaci[oó]n(es)?|hab|dormitorios?|cuartos?|rec[aá]maras?|bedrooms?|chambres?|m2|m²|metros?|piscina|pool|piscine|vista|view|vue|residencial|gated|cerrad[oa])(?![\p{L}])/iu;
+const WANTS_LISTINGS = /(mu[eé]str[ae]?(me|nos)?|ens[eé][nñ]a(me)?|quiero ver|ver (las |unas |algunas )?(opciones|propiedades)|qu[eé] opciones|show me|let me see|what do you have|montre[sz]?(-moi)?|voir les (options|biens))/iu;
+
+/**
+ * Elvyn's funnel gate: listings are shown once the budget is known (or the visitor skipped the budget
+ * question, explicitly asks to see options, or is on a property page).
+ */
+export function listingsAllowed(ctx: ToolContext, userText: string, previousReply: string): boolean {
+  const p = ctx.profile;
+  if (ctx.pageSlug || ctx.handoff?.status === "sent") return true;
+  if (p.budget_max || p.budget_min || p.expected_price || p.intent === "sell") return true;
+  if (FIGURE.test(userText) || WANTS_LISTINGS.test(userText)) return true;
+  return asksBudget(previousReply); // budget asked and answered without a figure: never block
+}
+
 const ASKS_BUDGET =
   /(cu[aá]l|qu[eé]) (es |ser[ií]a )?(tu|su) presupuesto|presupuesto m[aá]ximo|(tu|su) presupuesto\s*\?|cu[aá]nto (quieres|deseas|puedes|piensas|planeas) (invertir|pagar|gastar)|what('?s| is| would be) your (maximum |max |total )?budget|your (maximum |max )?budget\s*\?|how much (do|would|can|are) you (want|plan|willing|looking)|quel (est|serait) (ton|votre) budget|(ton|votre) budget (maximum|max)/i;
 const asksBudget = (t: string) => t.split(/(?<=[.!?\n])/).some((sentence) => sentence.includes("?") && ASKS_BUDGET.test(sentence));
@@ -698,9 +757,12 @@ export function ensureBudgetQuestion(text: string, ctx: ToolContext, userText: s
   if (!text || ctx.handoff?.status === "sent") return text;
   const p = ctx.profile;
   if (p.budget_max || p.budget_min || p.expected_price || p.intent === "sell") return text;
-  if (/\d[\d.,\s]*(k|mil|000|usd|us\$|\$|dólares|dolares|dollars|pesos|rd\$|€)/i.test(userText)) return text; // a figure was just given
+  if (FIGURE.test(userText)) return text; // a figure was just given
   const typeKnown = Boolean(p.property_types?.length || ctx.requestedTypes?.length || LAND_WORDS.test(userText) || BUILT_WORDS.test(userText));
   if (!typeKnown) return text;
   if (asksBudget(text) || asksBudget(previousReply)) return text;
+  // Budget comes after the type-specific details: only once they were given or asked, or listings are shown.
+  const detailsDone = ctx.cards.length > 0 || DETAILS.test(userText) || (previousReply.includes("?") && DETAILS.test(previousReply));
+  if (!detailsDone) return text;
   return `${text.trim()}\n\n**${BUDGET_Q[ctx.replyLang ?? ctx.lang]}**`;
 }

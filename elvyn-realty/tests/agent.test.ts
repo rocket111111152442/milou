@@ -288,5 +288,26 @@ describe("funnel: budget question", () => {
     expect(ensureBudgetQuestion("Ok.", ctx(), "que tenga piscina", "¿Quieres ver opciones de presupuesto más bajo?")).toBe("Ok."); // type unknown in this message and profile
     // not before the type is known
     expect(ensureBudgetQuestion("Hola.", ctx(), "Hola", "")).toBe("Hola.");
+    // not before the type-specific details (step 2) were given or asked
+    expect(ensureBudgetQuestion("¿Cuántas habitaciones buscas y te gustaría con piscina?", ctx(), "Busco una villa en Cabrera", "")).toBe("¿Cuántas habitaciones buscas y te gustaría con piscina?");
+    expect(ensureBudgetQuestion("Perfecto.", ctx({ property_types: ["villa"] }), "Con piscina", "¿Cuántas habitaciones buscas y te gustaría con piscina?")).toMatch(/¿cuál es tu presupuesto máximo\?/);
+  });
+
+  it("holds listings back until the budget step (Elvyn's method)", async () => {
+    const { listingsAllowed, executeTool: exec } = await import("@/lib/ai/tools");
+    const ctx = (profile = {}, extra = {}) => ({ lang: "es" as const, pageSlug: null, profile, seenSlugs: new Set<string>(), handoff: null, cards: [], executed: new Map(), ...extra });
+    expect(listingsAllowed(ctx(), "Busco una villa en Cabrera", "")).toBe(false);
+    expect(listingsAllowed(ctx(), "Hasta 400 mil dólares", "")).toBe(true);
+    expect(listingsAllowed(ctx({ budget_max: 300000 }), "con piscina", "")).toBe(true);
+    expect(listingsAllowed(ctx(), "Muéstrame lo que tienes", "")).toBe(true);
+    expect(listingsAllowed(ctx(), "prefiero no decirlo", "Para encontrar tu propiedad ideal, ¿cuál es tu presupuesto máximo?")).toBe(true);
+    expect(listingsAllowed(ctx({}, { pageSlug: "x" }), "¿tiene piscina?", "")).toBe(true);
+    const held = ctx({}, { listingsAllowed: false }) as any;
+    const r = await exec("search_properties", { operation: "sale", property_types: ["villa"], location: "Cabrera", budget_min: null, budget_max: null, currency: "USD", bedrooms_min: null, bathrooms_min: null, condition: "any", keywords: null, sort: "recent", limit: 3 }, held);
+    const out = JSON.parse(r.content);
+    expect(out.status).toBe("held_until_budget");
+    expect(out.listings).toBeUndefined();
+    expect(held.searchHeld).toBe(true);
+    expect(held.lastSearch).toBeUndefined();
   });
 });

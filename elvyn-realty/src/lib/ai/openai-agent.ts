@@ -5,7 +5,7 @@ import { env } from "@/config/env";
 import type { Lang } from "@/i18n/config";
 import { log } from "@/lib/log";
 import { systemPrompt } from "./prompt";
-import { correctFalseClaims, ensureBudgetQuestion, PROPERTY_TALK, typesFromText, visitorLang, ensureCards, ensureHandoff, executeTool, TOOL_DEFINITIONS, type ToolContext } from "./tools";
+import { correctFalseClaims, ensureBudgetQuestion, listingsAllowed, PROPERTY_TALK, typesFromText, visitorLang, ensureCards, ensureHandoff, executeTool, TOOL_DEFINITIONS, type ToolContext } from "./tools";
 import { recordUsage } from "./usage";
 import { loadTranscript, saveTurn, type ChatSessionState } from "./store";
 import type { PageContext, TurnResult } from "./agent";
@@ -66,6 +66,8 @@ export async function runTurnOpenAI(
   const handoffBefore = JSON.stringify(state.handoff);
   // Stored rows hold the OpenAI message itself in `content`.
   const replay = compactHistory(history.map((h) => ((h as unknown as { content: unknown }).content ?? h) as ChatCompletionMessageParam));
+  const previousReply = [...replay].reverse().find((m) => m.role === "assistant" && typeof m.content === "string" && m.content)?.content as string | undefined;
+  ctx.listingsAllowed = listingsAllowed(ctx, userText, previousReply ?? "");
   let finalText = "";
   let refused = false;
 
@@ -82,7 +84,7 @@ export async function runTurnOpenAI(
           messages: [{ role: "system" as const, content: systemPrompt() }, ...replay, ...newMessages.map((m) => m.raw)],
           tools: OPENAI_TOOLS,
           // A visitor talking about a property gets a real search first, never an answer from memory.
-          tool_choice: lastRound ? ("none" as const) : round === 0 && PROPERTY_TALK.test(userText) ? ("required" as const) : ("auto" as const),
+          tool_choice: lastRound ? ("none" as const) : round === 0 && ctx.listingsAllowed && PROPERTY_TALK.test(userText) ? ("required" as const) : ("auto" as const),
           parallel_tool_calls: true,
           // Same key for every visitor: the long, identical prefix (rules + knowledge base + tools) is billed at the cached rate.
           prompt_cache_key: "elvyn-assistant",
@@ -164,7 +166,6 @@ export async function runTurnOpenAI(
   if (!refused) {
     await ensureCards(ctx, text);
     ensureHandoff(userText, ctx);
-    const previousReply = [...replay].reverse().find((m) => m.role === "assistant" && typeof m.content === "string" && m.content)?.content as string | undefined;
     const original = text;
     text = ensureBudgetQuestion(text, ctx, userText, previousReply ?? "");
     const corrected = correctFalseClaims(text, ctx, JSON.stringify(ctx.handoff) !== handoffBefore && ctx.handoff?.status === "proposed");
