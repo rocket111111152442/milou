@@ -719,11 +719,12 @@ export function correctFalseClaims(text: string, ctx: ToolContext, cardShown = f
   }
   const lang = ctx.replyLang ?? ctx.lang;
   const N = {
-    es: ["Todavía no se ha enviado nada: para que Elvyn reciba tu solicitud, completa tus datos y pulsa el botón de la tarjeta de abajo. La visita quedará pendiente de su confirmación.", "Todavía no se ha enviado nada a Elvyn. Puedes escribirle directamente por WhatsApp o dejar tus datos para que te contacte."],
-    en: ["Nothing has been sent yet: for Elvyn to receive your request, fill in your details and press the button on the card below. The visit will then be pending his confirmation.", "Nothing has been sent to Elvyn yet. You can message him directly on WhatsApp or leave your details so he can contact you."],
-    fr: ["Rien n'a encore été envoyé : pour qu'Elvyn reçoive ta demande, complète tes coordonnées et appuie sur le bouton de la carte ci-dessous. La visite restera en attente de sa confirmation.", "Rien n'a encore été envoyé à Elvyn. Tu peux lui écrire directement sur WhatsApp ou laisser tes coordonnées pour qu'il te contacte."],
+    es: ["Todavía no se ha enviado nada: para que Elvyn reciba tu solicitud, completa tus datos y pulsa el botón de la tarjeta de abajo. ", "Todavía no se ha enviado nada a Elvyn. Puedes escribirle directamente por WhatsApp o dejar tus datos para que te contacte."],
+    en: ["Nothing has been sent yet: for Elvyn to receive your request, fill in your details and press the button on the card below. ", "Nothing has been sent to Elvyn yet. You can message him directly on WhatsApp or leave your details so he can contact you."],
+    fr: ["Rien n'a encore été envoyé : pour qu'Elvyn reçoive ta demande, complète tes coordonnées et appuie sur le bouton de la carte ci-dessous. ", "Rien n'a encore été envoyé à Elvyn. Tu peux lui écrire directement sur WhatsApp ou laisser tes coordonnées pour qu'il te contacte."],
   } as const;
-  const notice = N[lang][ctx.handoff ? 0 : 1];
+  const VISIT = { es: "La visita quedará pendiente de su confirmación.", en: "The visit will then be pending his confirmation.", fr: "La visite restera en attente de sa confirmation." } as const;
+  const notice = ctx.handoff ? `${N[lang][0]}${ctx.handoff.reason === "visit" ? VISIT[lang] : ""}`.trim() : N[lang][1];
   const body = kept.join("\n").replace(/\n{3,}/g, "\n\n").trim();
   return body ? `${notice}\n\n${body}` : notice;
 }

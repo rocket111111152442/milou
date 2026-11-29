@@ -327,3 +327,12 @@ describe("automatic cards", () => {
     expect(ctx2.cards).toHaveLength(0);
   });
 });
+
+describe("false claim notice", () => {
+  it("mentions a visit only for visit requests", async () => {
+    const { correctFalseClaims } = await import("@/lib/ai/tools");
+    const ctx = (reason: string) => ({ lang: "es" as const, pageSlug: null, profile: {}, seenSlugs: new Set<string>(), handoff: { reason, summary: "", nextStep: "", includeVisitForm: false, propertySlug: null, status: "proposed" }, cards: [], executed: new Map() }) as any;
+    expect(correctFalseClaims("He enviado tu solicitud a Elvyn.", ctx("property_search"))).not.toMatch(/visita/);
+    expect(correctFalseClaims("He enviado tu solicitud a Elvyn.", ctx("visit"))).toMatch(/visita quedará pendiente/);
+  });
+});
