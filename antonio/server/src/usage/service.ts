@@ -49,7 +49,7 @@ export function textCostMicros(inputTokens: number, cachedTokens: number, output
   // Prix catalogue USD / million de tokens pour le modèle économique utilisé en
   // arrière-plan. Les autres modèles gardent les prix configurés par l'opérateur.
   const rates = model === "gpt-6-luna"
-    ? { input: 0.05, cached: 0.005, output: 0.25 }
+    ? { input: 0.1, cached: 0.01, output: 0.5 }
     : { input: c.PRICE_TEXT_INPUT_PER_M, cached: c.PRICE_TEXT_CACHED_INPUT_PER_M, output: c.PRICE_TEXT_OUTPUT_PER_M };
   const uncached = Math.max(0, inputTokens - cachedTokens);
   return Math.round(uncached * rates.input + cachedTokens * rates.cached + outputTokens * rates.output);

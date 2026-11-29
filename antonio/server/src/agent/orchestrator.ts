@@ -87,7 +87,7 @@ export async function runTurn(actor: Actor, opts: { text: string; conversationId
   } else {
     engine = "openai";
     try {
-      reply = await modelLoop(actor, text, history, ctx, trace, ui, prevTrace);
+      reply = await modelLoop(actor, text, history, ctx, trace, ui, prevTrace, modelForTurn(text));
     } catch (e) {
       limited = `Service IA indisponible (${(e as Error).message}) : réponse en mode commandes simples.`;
       engine = "demo";
@@ -111,23 +111,35 @@ async function modelLoop(
   trace: TurnTrace,
   ui: UIEvent[],
   prevTrace: TurnTrace | null,
+  model: string,
 ): Promise<string> {
   const instructions = await systemPrompt(actor, ctx.channel, prevTrace);
   const input: InputItem[] = history.map((t) => ({ role: t.role === "user" ? "user" : "assistant", content: t.content }));
   input.push({ role: "user", content: text });
   const tools = TOOL_DEFINITIONS.map((t) => ({ type: "function" as const, name: t.name, description: t.description, parameters: t.parameters, strict: false }));
   const budget = await effectiveBudget(actor.orgId, actor.userId);
+  let activeModel = model;
   let finalText = "";
   for (let step = 0; step < budget.agentStepsPerTurn; step++) {
-    const r = await createResponse({ instructions, input, tools, userId: actor.userId });
+    let r;
+    try {
+      r = await createResponse({ instructions, input, tools, userId: actor.userId, model: activeModel });
+    } catch (error) {
+      // Si le modèle économique est momentanément indisponible, garde le tour
+      // utilisateur fonctionnel en réessayant avec le modèle principal, avant
+      // qu'aucun outil ait été exécuté.
+      if (step !== 0 || activeModel === config().OPENAI_TEXT_MODEL) throw error;
+      activeModel = config().OPENAI_TEXT_MODEL;
+      r = await createResponse({ instructions, input, tools, userId: actor.userId, model: activeModel });
+    }
     await recordUsage({
       orgId: actor.orgId,
       userId: actor.userId,
       kind: "text_model",
-      model: config().OPENAI_TEXT_MODEL,
+      model: activeModel,
       quantity: r.usage.input + r.usage.output,
       unit: "tokens",
-      costMicros: textCostMicros(r.usage.input, r.usage.cached, r.usage.output),
+      costMicros: textCostMicros(r.usage.input, r.usage.cached, r.usage.output, activeModel),
       meta: { input: r.usage.input, cached: r.usage.cached, output: r.usage.output, channel: ctx.channel, step },
     });
     input.push(...r.output);
@@ -159,6 +171,12 @@ async function modelLoop(
     if (step === budget.agentStepsPerTurn - 1) finalText = "J'ai atteint la limite d'étapes pour cette demande. Voici où j'en suis ; précisez la suite si besoin.";
   }
   return finalText.trim() || "C'est fait de mon côté : les éléments sont affichés.";
+}
+
+/** La plupart des demandes quotidiennes restent sur le modèle économique. */
+function modelForTurn(text: string): string {
+  const complex = /\b(analyse approfondie|analyse détaillée|compare(?:r)? (?:plusieurs|en détail)|stratégie|contrat|juridique|financier|audit|plan détaillé|étude complète|décision importante|risque complexe|business plan|prévisionnel)\b/i;
+  return complex.test(text) ? config().OPENAI_TEXT_MODEL : config().OPENAI_ECONOMY_MODEL;
 }
 
 async function systemPrompt(actor: Actor, channel: "chat" | "voice", prevTrace: TurnTrace | null): Promise<string> {
