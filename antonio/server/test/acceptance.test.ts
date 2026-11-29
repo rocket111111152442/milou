@@ -490,3 +490,22 @@ describe("Conversation : scénario de la vision produit (moteur sans IA)", () =>
     expect(t7.text).toMatch(/2 dossiers/);
   });
 });
+
+describe("Point du jour : publicités et échéances", () => {
+  it("ignore les dates des publicités et garde la vraie échéance d'une demande", async () => {
+    const { actor, conn } = await demoUser();
+    const day = new Date(Date.now() + 86400_000);
+    const months = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+    const when = `${day.getDate()} ${months[day.getMonth()]}`;
+    const pub = await incoming(conn, "pub-1", { email: "news@boutique-promo.example", name: "Boutique" }, "Black Friday : vos -50% ?", `Offre valable jusqu’au ${when} inclus. https://track.example/abc Désabonnement`);
+    const real = await incoming(conn, "vrai-1", { email: "marie@client.example", name: "Marie" }, "Devis chantier", `Pourriez-vous m'envoyer le devis avant le ${when} ?`);
+    await processMessage(pub); await processMessage(real);
+    const [p] = await db().select().from(schema.messages).where(eq(schema.messages.id, pub));
+    expect(p.category).toBe("newsletter");
+    const b = await generateBriefing(actor, "on_demand");
+    const agenda = b.sections.agenda.map((i) => i.text).join("\n");
+    expect(agenda).toContain("Devis chantier");
+    expect(agenda).not.toContain("Black Friday");
+    expect(agenda).not.toContain("http");
+  });
+});

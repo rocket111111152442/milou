@@ -16,8 +16,10 @@ export interface MailInput {
   priorityContacts: string[];
 }
 
-const NEWSLETTER = /(newsletter|unsubscribe|se d[ée]sabonner|d[ée]sinscri|webinar|offre sp[ée]ciale|promo|%\s*de r[ée]duction)/i;
-const NOREPLY = /(no-?reply|ne-pas-repondre|notifications?@|alerts?@|mailer-daemon|bounce)/i;
+const NEWSLETTER = /(newsletter|unsubscribe|d[ée]sabonne|d[ée]sinscri|ne plus recevoir|g[ée]rer (vos|mes) pr[ée]f[ée]rences|version en ligne|view (it )?in (your )?browser|webinar|t[ée]l[ée]conf[ée]rence|offre sp[ée]ciale|promo|black friday|cyber monday|soldes|%\s*de r[ée]duction|-\d{2}\s?%|code promo|livraison offerte)/i;
+const NOREPLY = /(no-?reply|do-?not-?reply|ne-?pas-?repondre|notifications?@|alerts?@|mailer-daemon|bounce)/i;
+/** Expéditeurs d'envois en masse : boîtes « newsletter@ », « news@ »… ou sous-domaines d'envoi (email.marque.fr). */
+const BULK_SENDER = /^(newsletters?|news|annonces?|marketing|promo(tions)?|offres?|deals|campaigns?|mailing|emailing)([-_.][a-z0-9]+)?@|@(e?mail|em|news|newsletters?|info|team|mkt|marketing|campaigns?|mailing)\.[^@]+\.[a-z]+$|@[^@]*news\.[^@]+$/i;
 const NOTIFICATION_SUBJECT = /(notification|confirmation de|re[çc]u|facture disponible|votre commande|alerte|security alert|code de v[ée]rification)/i;
 const REQUEST = /(\?|pourriez-vous|pouvez-vous|peux-tu|pourrais-tu|merci de|je souhaiterais|j'aimerais|serait-il possible|auriez-vous|est-ce possible|besoin de|could you|can you)/i;
 const MEETING = /(rendez-vous|rdv|r[ée]union|cr[ée]neau|disponibilit[ée]s?|rencontrer|visio|un appel|appeler|meeting)/i;
@@ -37,7 +39,7 @@ export function classify(m: MailInput): { category: MailCategory; reason: string
   if (NOREPLY.test(m.fromEmail) || NOTIFICATION_SUBJECT.test(m.subject)) {
     return { category: "notification", reason: "Expéditeur automatique ou notification", needsAction: false };
   }
-  if (NEWSLETTER.test(hay)) return { category: "newsletter", reason: "Contenu de type lettre d'information (lien de désinscription, promotion)", needsAction: false };
+  if (BULK_SENDER.test(m.fromEmail) || NEWSLETTER.test(hay)) return { category: "newsletter", reason: "Contenu de type lettre d'information (lien de désinscription, promotion)", needsAction: false };
   if (MEETING.test(hay) && REQUEST.test(hay)) return { category: "to_handle", reason: "Demande de rendez-vous ou de disponibilités", needsAction: true };
   if (REQUEST.test(hay)) return { category: "to_handle", reason: "Contient une question ou une demande", needsAction: true };
   return { category: "info", reason: "Aucune demande explicite détectée", needsAction: false };
@@ -50,10 +52,12 @@ const WEEKDAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi",
 
 export function extract(text: string, receivedAt: Date): Extracted {
   const sentences = text
+    .replace(/\(?\s*https?:\/\/\S+\s*\)?/g, " ")
     .replace(/\s+/g, " ")
     .split(/(?<=[.?!])\s+/)
     .map((s) => s.trim())
-    .filter(Boolean);
+    // Une « phrase » interminable est un bloc de liens ou de mise en page, pas une échéance lisible.
+    .filter((s) => s && s.length <= 300);
   const requests = sentences.filter((s) => REQUEST.test(s) && s.length < 300).slice(0, 5).map((s) => ({ text: s, certainty: "certain" as const }));
   const deadlines: Extracted["deadlines"] = [];
   for (const s of sentences) {

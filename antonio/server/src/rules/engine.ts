@@ -1,4 +1,4 @@
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import type { MailCategory } from "@antonio/shared";
 import { db, schema } from "../db/client.js";
 import { getProfile } from "../lib/profile.js";
@@ -61,6 +61,32 @@ export async function processMessage(messageId: string) {
 
   await applyRules({ ...claimed }, text);
   await publish(msg.userId, { type: "messages.changed", connectionId: msg.connectionId });
+}
+
+/**
+ * Rattrapage après amélioration du tri : les messages classés « à traiter » ou « info »
+ * par l'ancienne heuristique, et qui sont en réalité des envois en masse, sont reclassés.
+ * On ne fait que retirer de l'importance (jamais l'inverse) ; une catégorie choisie par
+ * l'utilisateur n'est jamais modifiée.
+ */
+export async function reclassifyBulkMessages() {
+  const since = new Date(Date.now() - 60 * 86400_000);
+  const rows = await db()
+    .select()
+    .from(schema.messages)
+    .where(and(eq(schema.messages.isSent, false), eq(schema.messages.categorySource, "heuristic"), inArray(schema.messages.category, ["to_handle", "info"]), gte(schema.messages.receivedAt, since)))
+    .limit(5000);
+  const priorityByUser = new Map<string, string[]>();
+  let changed = 0;
+  for (const msg of rows) {
+    if (!priorityByUser.has(msg.userId)) priorityByUser.set(msg.userId, (await getProfile(msg.userId)).priorityContacts.map((p) => p.email.toLowerCase()));
+    const c = classify({ fromEmail: msg.fromEmail, fromName: msg.fromName, subject: msg.subject, text: msg.snippet, hasAttachments: msg.hasAttachments, ccCount: msg.ccList.length, priorityContacts: priorityByUser.get(msg.userId)! });
+    if (c.category !== "newsletter" && c.category !== "notification") continue;
+    await db().update(schema.messages).set({ category: c.category, categoryReason: c.reason, needsAction: false })
+      .where(and(eq(schema.messages.id, msg.id), eq(schema.messages.categorySource, "heuristic")));
+    changed++;
+  }
+  return changed;
 }
 
 export async function applyRules(msg: typeof schema.messages.$inferSelect, text: string) {

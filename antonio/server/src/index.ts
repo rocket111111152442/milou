@@ -5,6 +5,7 @@ import { registerJobHandlers, scheduleRecurringJobs } from "./jobs/handlers.js";
 import { startQueue, stopQueue } from "./jobs/queue.js";
 import { runMigrations } from "./migrate.js";
 import { closeDb } from "./db/client.js";
+import { reclassifyBulkMessages } from "./rules/engine.js";
 
 /**
  * Processus web : API, SSE, webhooks. Les tâches de fond tournent dans le
@@ -20,6 +21,8 @@ async function main() {
   if (c.RUN_WORKER_IN_WEB) await scheduleRecurringJobs();
   const app = await buildApp();
   await app.listen({ port: c.PORT, host: "0.0.0.0" });
+  // Rattrapage du tri des newsletters et publicités (idempotent, en arrière-plan).
+  void reclassifyBulkMessages().then((n) => { if (n) console.log(`[mail] ${n} message(s) reclassé(s) en newsletter ou notification`); }).catch((e) => console.error("[mail] reclassement impossible :", (e as Error).message));
   const shutdown = async () => {
     await app.close();
     await stopQueue();

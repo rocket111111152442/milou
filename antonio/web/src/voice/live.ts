@@ -141,8 +141,10 @@ export class LiveVoice {
         break;
       }
       case "error": {
+        // Une erreur reçue pendant la fermeture concerne une réponse devenue inutile : rien à signaler.
+        if (this.closing || !this.pc) break;
         const err = ev.error as { message?: string } | undefined;
-        this.cb.onError(err?.message ?? "Erreur du service vocal");
+        this.cb.onError(providerErrorText(err?.message));
         break;
       }
     }
@@ -218,6 +220,25 @@ export class LiveVoice {
     this.assistantBuffer = "";
     this.cb.onClosed(reason);
   }
+}
+
+/** Les messages du service vocal arrivent en anglais : on les traduit pour l'utilisateur. */
+export function providerErrorText(message: string | undefined) {
+  const m = (message ?? "").toLowerCase();
+  if (m.includes("closed before") || m.includes("session closed") || m.includes("session is closed")) {
+    return "La conversation vocale s’est arrêtée avant la fin de la réponse. Relancez le micro pour continuer.";
+  }
+  if (m.includes("rate limit") || m.includes("too many")) return "Le service vocal est très sollicité. Réessayez dans quelques secondes.";
+  return "Le service vocal a rencontré un problème. Relancez le micro pour continuer.";
+}
+
+/** Motif de fin de session à afficher, ou null quand il n'y a rien à dire. */
+export function closeReasonText(reason: string | undefined) {
+  if (!reason || ["failed", "close_requested", "closed", "Terminée"].includes(reason)) return null;
+  if (reason === "connection_lost") return "La connexion audio a été perdue. Relancez le micro pour continuer.";
+  // Codes techniques du service vocal (en anglais) : message générique.
+  if (/^[a-z0-9_.-]+$/i.test(reason)) return "La session vocale s’est terminée. Relancez le micro pour continuer.";
+  return `Session vocale terminée : ${reason}`;
 }
 
 async function waitIce(pc: RTCPeerConnection) {

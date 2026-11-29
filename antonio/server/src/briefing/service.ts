@@ -97,16 +97,23 @@ export async function generateBriefing(actor: Actor, trigger: "scheduled" | "on_
   const withDeadlines = await db()
     .select()
     .from(schema.messages)
-    .where(and(eq(schema.messages.userId, actor.userId), eq(schema.messages.inTrash, false), sql`${schema.messages.extracted} IS NOT NULL`, gte(schema.messages.receivedAt, new Date(now.getTime() - 14 * 86400_000))));
+    .where(and(eq(schema.messages.userId, actor.userId), eq(schema.messages.isSent, false), eq(schema.messages.inTrash, false), sql`${schema.messages.extracted} IS NOT NULL`, gte(schema.messages.receivedAt, new Date(now.getTime() - 14 * 86400_000))));
+  const seenDeadlines = new Set<string>();
   for (const m of withDeadlines) {
+    // Les dates trouvées dans une publicité ou une notification ne sont pas des échéances pour vous.
+    if (m.category !== "to_handle" && !priority.has(m.fromEmail)) continue;
     for (const d of (m.extracted as Extracted).deadlines) {
-      if (d.date && d.date >= today && d.date <= soon) {
-        agenda.push({
-          kind: "observed",
-          text: `Échéance ${d.certainty === "certain" ? "" : "(déduite) "}le ${d.date} — « ${m.subject} » : ${d.text}`,
-          source: { type: "message", id: m.id },
-        });
-      }
+      if (!d.date || d.date < today || d.date > soon || /https?:\/\//i.test(d.text)) continue;
+      const key = `${m.subject.toLowerCase()}|${d.date}`;
+      if (seenDeadlines.has(key)) continue;
+      seenDeadlines.add(key);
+      const detail = d.text.length > 160 ? `${d.text.slice(0, 157).trimEnd()}…` : d.text;
+      agenda.push({
+        kind: "observed",
+        text: `Échéance ${d.certainty === "certain" ? "" : "(déduite) "}le ${formatDayFr(d.date)} — « ${m.subject} » : ${detail}`,
+        source: { type: "message", id: m.id },
+      });
+      break; // une seule échéance par message suffit dans le point
     }
   }
   const dueTasks = await db()
@@ -230,4 +237,9 @@ export async function briefingTick(now = new Date()) {
     if (exists) continue;
     await generateBriefing({ userId: p.userId, orgId: p.orgId }, "scheduled").catch((e) => console.error("[briefing]", (e as Error).message));
   }
+}
+
+function formatDayFr(isoDay: string) {
+  const [y, mo, d] = isoDay.split("-").map(Number);
+  return new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(y, mo - 1, d)));
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { UIEvent, VoiceState } from "@antonio/shared";
-import { LiveVoice } from "./live";
+import { LiveVoice, closeReasonText } from "./live";
 import { WakeWord, wakeAvailability, type WakeAvailability } from "./wake";
 
 export interface VoiceHandlers {
@@ -59,7 +59,8 @@ export function useVoice(assistantName: string, available: boolean, handlers: Vo
           setLiveAssistant("");
           setState(wake.current && wakeEnabledRef.current ? "standby" : "muted");
           if (wake.current && wakeEnabledRef.current) wake.current.start();
-          if (reason && !["close_requested", "Terminée"].includes(reason)) h.current.onError(`Session vocale terminée : ${reason}`);
+          const message = closeReasonText(reason);
+          if (message) h.current.onError(message);
         },
       });
     }
