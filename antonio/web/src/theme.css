@@ -352,10 +352,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 .progress > div { background: var(--spectrum); box-shadow: 0 0 12px rgba(185, 140, 255, 0.6); transition: width 0.7s var(--ease-out); }
 
 .timeline { border-color: var(--line); }
-.hour { border-color: rgba(255, 255, 255, 0.05); }
-.ev { background: linear-gradient(135deg, rgba(185, 140, 255, 0.2), rgba(185, 140, 255, 0.07)); border-left: 2px solid var(--accent); border-radius: 10px; box-shadow: 0 6px 20px -12px rgba(150, 90, 240, 0.8); color: #efe6fb; }
-.ev.slot { background: rgba(120, 214, 170, 0.08); border-left-color: #8fdcb7; }
-.ev.pending { background: rgba(226, 191, 124, 0.09); border-left-color: #e2bf7c; }
+.day-timeline .hour { border-color: rgba(255, 255, 255, 0.05); }
+.day-timeline .ev { background: linear-gradient(135deg, rgba(185, 140, 255, 0.2), rgba(185, 140, 255, 0.07)); border-left: 2px solid var(--accent); border-radius: 10px; box-shadow: 0 6px 20px -12px rgba(150, 90, 240, 0.8); color: #efe6fb; }
+.day-timeline .ev.slot { background: rgba(120, 214, 170, 0.08); border-left-color: #8fdcb7; }
+.day-timeline .ev.pending { background: rgba(226, 191, 124, 0.09); border-left-color: #e2bf7c; }
 
 .simple-disclosure { border-color: var(--line-soft); }
 .simple-disclosure > summary { transition: color 0.2s; }

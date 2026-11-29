@@ -225,12 +225,12 @@ kbd { font-family: inherit; font-size: 11px; border: 1px solid var(--border-stro
 
 /* ---------------------------------------------------------------- Agenda */
 .day { position: relative; }
-.timeline { position: relative; border-left: 1px solid var(--border); margin-left: 52px; }
-.hour { height: 48px; border-top: 1px dashed var(--border); position: relative; }
-.hour span { position: absolute; left: -52px; top: -9px; font-size: 11px; color: var(--muted); width: 44px; text-align: right; }
-.ev { position: absolute; left: 6px; right: 8px; border-radius: 8px; padding: 4px 8px; font-size: 12.5px; background: var(--accent-soft); border-left: 3px solid var(--accent); overflow: hidden; }
-.ev.slot { background: var(--ok-soft); border-left-color: var(--ok); border-style: dashed; }
-.ev.pending { background: var(--wait-soft); border-left-color: var(--wait); }
+.day-timeline { position: relative; border-left: 1px solid var(--border); margin-left: 52px; }
+.day-timeline .hour { height: 48px; border-top: 1px dashed var(--border); position: relative; }
+.day-timeline .hour span { position: absolute; left: -52px; top: -9px; font-size: 11px; color: var(--muted); width: 44px; text-align: right; }
+.day-timeline .ev { position: absolute; left: 6px; right: 8px; border-radius: 8px; padding: 4px 8px; font-size: 12.5px; background: var(--accent-soft); border-left: 3px solid var(--accent); overflow: hidden; }
+.day-timeline .ev.slot { background: var(--ok-soft); border-left-color: var(--ok); border-style: dashed; }
+.day-timeline .ev.pending { background: var(--wait-soft); border-left-color: var(--wait); }
 
 /* ---------------------------------------------------------------- Divers */
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: 14px; }

@@ -178,7 +178,7 @@ export function DayTimeline({ events, slots, startHour = 8, endHour = 19 }: { ev
     return ((d.getHours() + d.getMinutes() / 60 - startHour) * 48);
   };
   return (
-    <div className="timeline" style={{ height: (endHour - startHour) * 48 + 8 }}>
+    <div className="day-timeline" style={{ height: (endHour - startHour) * 48 + 8 }}>
       {hours.map((h) => (
         <div className="hour" key={h} style={{ position: "absolute", top: (h - startHour) * 48, left: 0, right: 0 }}>
           <span>{String(h).padStart(2, "0")}:00</span>
