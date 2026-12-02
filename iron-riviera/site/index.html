@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Iron Riviera Club — Salle de sport à Six-Fours-les-Plages</title>
+  <meta name="description" content="Iron Riviera Club, nouvelle salle de remise en forme à Six-Fours-les-Plages : Cross Training, HIIT, Pilates, Body Zen, Body Sculpt, Team WOD. Cours en petit groupe, coachs présents à chaque séance." />
+  <meta name="theme-color" content="#070708" />
+  <meta property="og:title" content="Iron Riviera Club — Six-Fours-les-Plages" />
+  <meta property="og:description" content="Visite la salle en 3D. Cours en petit groupe, coachs présents, ambiance conviviale." />
+  <meta property="og:image" content="assets/le-club.jpg" />
+  <link rel="icon" href="assets/logo-white.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"ExerciseGym","name":"Iron Riviera Club","telephone":"+33770470591",
+   "address":{"@type":"PostalAddress","streetAddress":"1 Avenue Laënnec","postalCode":"83140","addressLocality":"Six-Fours-les-Plages","addressCountry":"FR"},
+   "sameAs":["https://www.instagram.com/ironrivieraclub/"]}
+  </script>
+</head>
+<body class="is-loading">
+
+  <!-- ============ LOADER ============ -->
+  <div class="loader" id="loader" aria-hidden="true">
+    <div class="loader__shutter loader__shutter--top"></div>
+    <div class="loader__shutter loader__shutter--bottom"></div>
+    <div class="loader__inner">
+      <img src="assets/logo-white.png" alt="" class="loader__logo" />
+      <div class="loader__row">
+        <span class="loader__label">Échauffement en cours</span>
+        <span class="loader__count"><span id="loadCount">000</span>%</span>
+      </div>
+      <div class="loader__bar"><i id="loadBar"></i></div>
+    </div>
+  </div>
+
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <div class="fx-vignette" aria-hidden="true"></div>
+  <div class="fx-grain" aria-hidden="true"></div>
+  <div class="cursor" aria-hidden="true"><i class="cursor__dot"></i><i class="cursor__ring"><span class="cursor__label"></span></i></div>
+
+  <!-- ============ NAV ============ -->
+  <header class="nav">
+    <a href="#s0" class="nav__logo" data-go="0" aria-label="Iron Riviera Club — accueil"><img src="assets/logo-white.png" alt="Iron Riviera Club" /></a>
+    <nav class="nav__links" id="navLinks" aria-label="Sections">
+      <a href="#s1" data-go="1"><em>01</em>Le club</a>
+      <a href="#s2" data-go="2"><em>02</em>Disciplines</a>
+      <a href="#s5" data-go="5"><em>03</em>Coachs</a>
+      <a href="#s6" data-go="6"><em>04</em>Planning</a>
+      <a href="#s7" data-go="7"><em>05</em>Formules</a>
+      <a href="#s8" data-go="8"><em>06</em>Contact</a>
+    </nav>
+    <a class="btn btn--pill magnetic nav__cta" href="tel:+33770470591" data-cursor="Appeler"><span>Réserver un essai</span></a>
+    <button class="nav__burger" id="burger" aria-label="Menu" aria-expanded="false"><i></i><i></i></button>
+  </header>
+
+  <!-- ============ HUD ============ -->
+  <aside class="rail" id="rail" aria-hidden="true"></aside>
+  <div class="hud" aria-hidden="true">
+    <div class="hud__zone"><span id="hudNum">00</span><b>/08</b><span class="hud__name" id="hudName">Façade</span></div>
+    <div class="hud__progress"><i id="hudBar"></i></div>
+  </div>
+  <div class="minimap" aria-hidden="true">
+    <svg viewBox="0 0 540 160" id="minimap">
+      <rect x="20" y="10" width="500" height="140" rx="4" class="mm-room" />
+      <g class="mm-zones">
+        <rect x="20" y="10" width="105" height="140" /><text x="30" y="142">ACCUEIL</text>
+        <rect x="125" y="10" width="90" height="140" /><text x="133" y="142">FORCE</text>
+        <rect x="215" y="10" width="80" height="140" /><text x="223" y="142">CARDIO</text>
+        <rect x="295" y="10" width="80" height="140" /><text x="303" y="142">ZEN</text>
+        <rect x="375" y="10" width="145" height="140" /><text x="383" y="142">COACHS · PLANNING</text>
+      </g>
+      <line x1="20" y1="64" x2="20" y2="96" class="mm-door" />
+      <line x1="520" y1="45" x2="520" y2="115" class="mm-door mm-door--sea" />
+      <g id="mmCam"><path d="M0 0 L26 -12 A28 28 0 0 1 26 12 Z" class="mm-cone" /><circle r="5" class="mm-dot" /></g>
+    </svg>
+    <span class="minimap__title">Plan de la salle</span>
+  </div>
+  <div class="scroll-hint" id="scrollHint" aria-hidden="true"><span>Scroll pour entrer</span><i></i></div>
+
+  <!-- ============ CONTENU ============ -->
+  <main id="panels">
+
+    <!-- 0 · HERO -->
+    <section class="panel panel--hero" id="s0" data-stop="0" data-name="Façade">
+      <p class="eyebrow" data-a>Six-Fours-les-Plages · Var</p>
+      <h1 class="hero__title" aria-label="Iron Riviera Club">
+        <span class="hero__line" data-a><span class="split">IRON</span></span>
+        <span class="hero__line" data-a><span class="split">RIVIERA</span><em class="hero__club">club</em></span>
+      </h1>
+      <p class="lead" data-a>Ta nouvelle salle de remise en forme. Des cours encadrés en <em>petit groupe</em>, une ambiance conviviale et des coachs présents à chaque séance.</p>
+      <div class="actions" data-a>
+        <a class="btn btn--primary magnetic" href="tel:+33770470591" data-cursor="Go"><span>Réserver un essai</span><i class="btn__arrow">→</i></a>
+        <a class="btn btn--ghost magnetic" href="#s1" data-go="1"><span>Visiter la salle</span></a>
+      </div>
+    </section>
+
+    <!-- 1 · LE CLUB -->
+    <section class="panel panel--right" id="s1" data-stop="1" data-name="Le club">
+      <p class="kicker" data-a><b>01</b> Le club</p>
+      <h2 data-a data-split>Plus qu'une salle, <em>une communauté.</em></h2>
+      <p data-a>Ici, pas de salle impersonnelle. Tu t'entraînes dans un espace à taille humaine, avec des coachs présents pour te guider, te corriger et t'aider à progresser.</p>
+      <p data-a>Débutant, sportif régulier ou en préparation d'un objectif précis : les cours sont pensés pour te faire avancer à ton rythme.</p>
+      <ul class="pills" data-a><li>Tous niveaux</li><li>Petit groupe</li><li>Coaching</li><li>Bien-être</li></ul>
+      <div class="stats" data-a>
+        <div><strong data-count="31">0</strong><span>cours / semaine</span></div>
+        <div><strong data-count="6">0</strong><span>jours sur 7</span></div>
+        <div><strong data-count="10">0</strong><span>disciplines</span></div>
+        <div><strong data-count="2">0</strong><span>coachs</span></div>
+      </div>
+    </section>
+
+    <!-- 2 · FORCE -->
+    <section class="panel panel--left" id="s2" data-stop="2" data-name="Zone force">
+      <p class="kicker" data-a><b>02</b> Zone force</p>
+      <h2 data-a data-split>Soulève. <em>Progresse.</em></h2>
+      <div class="disc" data-a>
+        <article class="disc__item"><span class="tag tag--force">Force</span><h3>Cross Training</h3><p>Force, cardio, technique et intensité dans un format complet.</p></article>
+        <article class="disc__item"><span class="tag tag--force">Force</span><h3>Renforcement musculaire</h3><p>Un travail global pour gagner en force, stabilité et confiance.</p></article>
+        <article class="disc__item"><span class="tag tag--force">Force</span><h3>Hybrid Training</h3><p>Le créneau du soir : lundi, mercredi et vendredi à 20h15.</p></article>
+      </div>
+    </section>
+
+    <!-- 3 · CARDIO -->
+    <section class="panel panel--right" id="s3" data-stop="3" data-name="Zone cardio">
+      <p class="kicker kicker--red" data-a><b>03</b> Zone cardio</p>
+      <h2 data-a data-split>Bouge. <em>Transpire.</em> Ensemble.</h2>
+      <div class="disc" data-a>
+        <article class="disc__item"><span class="tag tag--cardio">Cardio</span><h3>HIIT · Interval Training</h3><p>Des séances dynamiques pour développer le cardio et l'endurance.</p></article>
+        <article class="disc__item"><span class="tag tag--cardio">Cardio</span><h3>Body Sculpt</h3><p>Un cours rythmé pour tonifier l'ensemble du corps.</p></article>
+        <article class="disc__item"><span class="tag tag--force">Collectif</span><h3>Team WOD</h3><p>Un entraînement collectif motivant à partager en équipe.</p></article>
+      </div>
+    </section>
+
+    <!-- 4 · ZEN -->
+    <section class="panel panel--left" id="s4" data-stop="4" data-name="Zone bien-être">
+      <p class="kicker kicker--amber" data-a><b>04</b> Zone bien-être</p>
+      <h2 data-a data-split>Respire. <em>Récupère.</em></h2>
+      <div class="disc" data-a>
+        <article class="disc__item"><span class="tag tag--zen">Zen</span><h3>Iron Pilates</h3><p>Renforcement profond, contrôle, posture et mobilité.</p></article>
+        <article class="disc__item"><span class="tag tag--zen">Zen</span><h3>Body Zen</h3><p>Mobilité, respiration et renforcement doux, inspiré du yoga et du Tai Chi.</p></article>
+        <article class="disc__item"><span class="tag tag--zen">Zen</span><h3>Stretching &amp; Yoga</h3><p>Des formats complémentaires pour récupérer, mieux bouger et prendre soin de soi.</p></article>
+      </div>
+    </section>
+
+    <!-- 5 · COACHS -->
+    <section class="panel panel--right" id="s5" data-stop="5" data-name="Les coachs">
+      <p class="kicker kicker--blue" data-a><b>05</b> L'équipe</p>
+      <h2 data-a data-split>Des coachs <em>à tes côtés.</em></h2>
+      <p data-a>Quentin et Marion t'accompagnent avec une approche accessible, motivante et adaptée à chaque profil. L'objectif : t'aider à progresser dans une ambiance où chacun trouve sa place.</p>
+      <div class="coaches" data-a>
+        <figure class="coach tilt"><img src="assets/coach-quentin.jpg" alt="Quentin, coach à Iron Riviera Club" loading="lazy" /><figcaption><strong>Quentin</strong><span>Coach</span></figcaption></figure>
+        <figure class="coach tilt"><img src="assets/coach-marion.jpg" alt="Marion, coach à Iron Riviera Club" loading="lazy" /><figcaption><strong>Marion</strong><span>Coach</span></figcaption></figure>
+      </div>
+    </section>
+
+    <!-- 6 · PLANNING -->
+    <section class="panel panel--left panel--wide" id="s6" data-stop="6" data-name="Planning">
+      <p class="kicker" data-a><b>06</b> Planning</p>
+      <h2 data-a data-split>Ta semaine <em>d'entraînement.</em></h2>
+      <div class="next" id="nextClass" data-a></div>
+      <div class="days" role="tablist" aria-label="Jour" id="dayTabs" data-a></div>
+      <ol class="slots" id="slots" data-a></ol>
+      <p class="note" data-a>Les créneaux sont susceptibles d'évoluer. Réservation recommandée pour garantir ta place.</p>
+    </section>
+
+    <!-- 7 · FORMULES -->
+    <section class="panel panel--center" id="s7" data-stop="7" data-name="Formules">
+      <p class="kicker" data-a><b>07</b> Formules</p>
+      <h2 data-a data-split>Choisis <em>ton rythme.</em></h2>
+      <div class="pricing" data-a>
+        <article class="price tilt">
+          <span class="price__tag">Flexible</span>
+          <h3>Séance à l'unité</h3>
+          <div class="price__amount"><b data-count="20">0</b><span>€</span></div>
+          <p>Idéal pour venir ponctuellement.</p>
+          <a class="btn btn--ghost btn--sm" href="tel:+33770470591"><span>Réserver</span></a>
+        </article>
+        <article class="price price--featured tilt">
+          <span class="price__tag">Populaire</span>
+          <h3>Carte 10 cours</h3>
+          <div class="price__amount"><b data-count="150">0</b><span>€</span></div>
+          <p>10 séances à utiliser sur les cours éligibles. Soit <strong>15 € la séance.</strong></p>
+          <a class="btn btn--primary btn--sm" href="tel:+33770470591"><span>Je la veux</span></a>
+        </article>
+        <article class="price tilt">
+          <span class="price__tag">Régulier</span>
+          <h3>Abonnements</h3>
+          <div class="price__amount price__amount--text">Sur formule</div>
+          <p>Choisis l'abonnement adapté à ta fréquence d'entraînement.</p>
+          <a class="btn btn--ghost btn--sm" href="tel:+33770470591"><span>En parler</span></a>
+        </article>
+      </div>
+    </section>
+
+    <!-- 8 · CONTACT -->
+    <section class="panel panel--left panel--contact" id="s8" data-stop="8" data-name="Contact">
+      <p class="kicker kicker--amber" data-a><b>08</b> Viens tester</p>
+      <h2 data-a data-split>Ton premier cours <em>t'attend.</em></h2>
+      <div class="contact" data-a>
+        <a class="contact__row" href="https://www.google.com/maps/search/?api=1&amp;query=1+Avenue+La%C3%ABnnec+83140+Six-Fours-les-Plages" target="_blank" rel="noopener">
+          <span class="contact__k">Adresse</span><span class="contact__v">1 Avenue Laënnec<br />83140 Six-Fours-les-Plages</span><i>↗</i>
+        </a>
+        <a class="contact__row" href="tel:+33770470591"><span class="contact__k">Téléphone</span><span class="contact__v contact__v--big">07 70 47 05 91</span><i>↗</i></a>
+      </div>
+      <div class="actions" data-a>
+        <a class="btn btn--primary magnetic" href="tel:+33770470591"><span>Appeler le club</span><i class="btn__arrow">→</i></a>
+        <a class="btn btn--ghost magnetic" href="https://www.instagram.com/ironrivieraclub/" target="_blank" rel="noopener"><span>Instagram</span></a>
+        <a class="btn btn--ghost magnetic" href="https://share.google/y9VrfceYeaVJiODhU" target="_blank" rel="noopener"><span>Google</span></a>
+      </div>
+      <footer class="foot" data-a>© <span id="year"></span> Iron Riviera Club · Six-Fours-les-Plages</footer>
+    </section>
+  </main>
+
+  <div class="marquee" aria-hidden="true"><div class="marquee__track" id="marquee"></div></div>
+  <div id="scrollSpace" aria-hidden="true"></div>
+
+  <noscript><style>.loader{display:none}</style></noscript>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

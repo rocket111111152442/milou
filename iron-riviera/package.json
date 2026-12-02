@@ -1,0 +1,17 @@
+{
+  "name": "iron-riviera-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=esm --target=es2020 --outfile=site/app.js",
+    "dev": "esbuild src/main.js --bundle --format=esm --target=es2020 --outfile=site/app.js --watch --servedir=site"
+  },
+  "dependencies": {
+    "gsap": "^3.12.5",
+    "lenis": "^1.1.18",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
+}
