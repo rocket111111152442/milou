@@ -101,4 +101,16 @@ export const Icon = {
   Mail: (p: SVGProps<SVGSVGElement>) => (
     <svg {...base(p)}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>
   ),
+  Building: (p: SVGProps<SVGSVGElement>) => (
+    <svg {...base(p)}><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M10 21v-3h4v3" /></svg>
+  ),
+  Grid: (p: SVGProps<SVGSVGElement>) => (
+    <svg {...base(p)}><rect x="3" y="3" width="7.5" height="7.5" rx="2" /><rect x="13.5" y="3" width="7.5" height="7.5" rx="2" /><rect x="3" y="13.5" width="7.5" height="7.5" rx="2" /><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" /></svg>
+  ),
+  Card: (p: SVGProps<SVGSVGElement>) => (
+    <svg {...base(p)}><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 10h19M6.5 15h4" /></svg>
+  ),
+  At: (p: SVGProps<SVGSVGElement>) => (
+    <svg {...base(p)}><circle cx="12" cy="12" r="4" /><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" /></svg>
+  ),
 };

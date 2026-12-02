@@ -19,8 +19,7 @@ import { CompanyKnowledgePage } from "./pages/CompanyKnowledge";
 import "./styles.css";
 import "./studio.css";
 import "./marketing.css";
-import "./theme.css";
-import "./vivid.css";
+import "./ds.css";
 
 function Guard({ children, allowOnboarding }: { children: ReactNode; allowOnboarding?: boolean }) {
   const me = useMe();

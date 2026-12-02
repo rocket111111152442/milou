@@ -32,10 +32,10 @@ export function ClientsPage() {
 
   return (
     <div className="page clients-page">
-      <div className="clients-head">
-        <div>
-          <h1 className="gradient-title">Clients</h1>
-          <p className="muted">Créées toutes seules à partir de vos e-mails. Dites « appelle Alain » ou « itinéraire chez Alain ».</p>
+      <div className="page-head clients-head">
+        <div className="stack-8">
+          <h1>Clients</h1>
+          <p className="muted small">Vos fiches se créent toutes seules à partir de vos e-mails. Dites « appelle Alain » ou « itinéraire chez Alain ».</p>
         </div>
         <label className={`secretary-switch ${secretary.data?.enabled ? "on" : ""}`}>
           <input type="checkbox" checked={Boolean(secretary.data?.enabled)} disabled={toggle.isPending || !secretary.data} onChange={(e) => toggle.mutate(e.target.checked)} />

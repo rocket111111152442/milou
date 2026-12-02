@@ -7,6 +7,7 @@ import { useApp, useMe } from "../lib/app-state";
 import { ContextPanel } from "../components/panels";
 import { AssistantOrb } from "../components/AssistantOrb";
 import { Icon } from "../components/Icons";
+import { BrandMark } from "../components/Shell";
 import { useVoice } from "../voice/useVoice";
 import { installLocalModel } from "../voice/wake";
 
@@ -83,7 +84,7 @@ export function Workspace() {
           <button onClick={() => setHistoryOpen(true)}><Icon.History width={13} height={13} />Conversation{bubbles.length > 0 && <span className="shortcut-count">{bubbles.length}</span>}</button>
         </div>
         <form className={`studio-composer ${busy ? "is-busy" : ""}`} onSubmit={(e) => { e.preventDefault(); void send(text); }}>
-          <span className="composer-spark" aria-hidden>✳</span><label htmlFor="composer" className="sr-only">Écrire à {name}</label><textarea id="composer" rows={1} value={text} placeholder={`Demandez à ${name}…`} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(text); } }} />
+          <span className="composer-spark" aria-hidden><BrandMark size={20} /></span><label htmlFor="composer" className="sr-only">Écrire à {name}</label><textarea id="composer" rows={1} value={text} placeholder={`Demandez à ${name}…`} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(text); } }} />
           {(voice.sessionActive || voice.wakeEnabled) && <button type="button" className="composer-microphone" onClick={voice.muteAll} aria-label="Couper le micro immédiatement"><Icon.MicOff /></button>}
           <button type="button" className={`composer-microphone ${voice.sessionActive ? "active" : ""}`} onClick={toggleVoice} aria-label={voice.sessionActive ? "Terminer la conversation vocale" : "Parler à Waverti"}><Icon.Mic /></button><span className="composer-divider" /><button className="composer-send" type="submit" disabled={!text.trim() || busy} aria-label="Envoyer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 19V5m-5 5 5-5 5 5" /></svg></button>
         </form>

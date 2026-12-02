@@ -18,6 +18,7 @@ import {
 import { api, queryClient, uid } from "../lib/api";
 import { fmtDateTime, fmtRelative } from "../lib/format";
 import { useApp } from "../lib/app-state";
+import { Icon } from "../components/Icons";
 import { Card, DemoBadge, Disclosure, Empty, Loading, PageHead } from "../components/ui";
 import { RuleProposal } from "../components/panels";
 import { AutonomyEditor } from "./Onboarding";
@@ -130,7 +131,7 @@ export function CalendarConnect() {
   });
   const preset = CAL_PRESETS.find((p) => p.id === f.preset)!;
   return <div className="provider-tile mailbox-tile">
-    <span className="provider-mark caldav" aria-hidden="true">📅</span>
+    <span className="provider-mark caldav" aria-hidden="true"><Icon.Calendar /></span>
     <div className="grow"><strong>iCloud, Yahoo et autres agendas</strong><p className="small muted">Rendez-vous, disponibilités et création d’événements</p></div>
     <button className="btn primary small" onClick={() => setOpen((v) => !v)}>{open ? "Fermer" : "Connecter"}</button>
     {open && <form className="mailbox-form" onSubmit={(e) => { e.preventDefault(); connect.mutate(); }}>
@@ -176,7 +177,7 @@ export function ConnectionsPage() {
     {conns.isLoading ? <Loading /> : conns.isError ? <Card><div className="card-body row wrap" role="alert">Vos comptes n’ont pas pu être chargés.<button className="btn small" onClick={() => void conns.refetch()}>Réessayer</button></div></Card> : conns.data?.connections.map(c => <Card key={c.id}>
       <div className="card-body stack-16">
         <div className="connected-heading">
-          <span className={`provider-mark ${c.provider === "imap" ? "hostinger" : c.provider}`} aria-hidden="true">{c.isDemo ? "✦" : c.provider === "google" ? "G" : c.provider === "imap" ? "@" : c.provider === "caldav" ? "📅" : "▦"}</span>
+          <span className={`provider-mark ${c.provider === "imap" ? "hostinger" : c.provider}`} aria-hidden="true">{c.isDemo ? <Icon.Spark /> : c.provider === "google" ? "G" : c.provider === "imap" ? <Icon.At /> : c.provider === "caldav" ? <Icon.Calendar /> : "▦"}</span>
           <div className="grow account-identity"><strong>{c.accountEmail}</strong><p className="small muted">{c.providerLabel}{c.lastSyncAt ? ` · Mis à jour ${fmtRelative(c.lastSyncAt)}` : " · Synchronisation en attente"}</p></div>
           {c.isDemo && <DemoBadge />}
           <span className={`badge ${c.status === "active" ? "ok" : "wait"}`}>{c.status === "active" ? "Connecté" : c.status === "expired" ? "À reconnecter" : "À vérifier"}</span>

@@ -6,7 +6,7 @@ const B = process.env.BASE_URL || 'http://localhost:5173';
 const OUT = process.env.SHOTS_DIR || 'screenshots';
 const TAG = process.env.TAG || 'shot';
 fs.mkdirSync(OUT, { recursive: true });
-const ROUTES = ['/app', '/clients', '/point', '/messages', '/agenda', '/taches', '/validations', '/historique', '/modeles', '/regles', '/connexions', '/integrations', '/profil', '/consommation', '/abonnement'];
+const ROUTES = ['/app', '/clients', '/entreprise', '/point', '/messages', '/agenda', '/taches', '/validations', '/historique', '/modeles', '/regles', '/connexions', '/integrations', '/profil', '/consommation', '/abonnement'];
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
@@ -45,8 +45,10 @@ const ROUTES = ['/app', '/clients', '/point', '/messages', '/agenda', '/taches',
       await pg.screenshot({ path: `${OUT}/${TAG}-${name}${route.replace(/\//g, '-')}.png` });
       const overflow = await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
       if (overflow) errors.push(`${name}${route}: débordement horizontal`);
-      const menu = await pg.locator('.studio-menu-button').boundingBox();
-      if (!menu || menu.x + menu.width > (pg.viewportSize()?.width ?? 0)) errors.push(`${name}${route}: bouton menu hors écran`);
+      // La navigation doit être visible et entièrement à l'écran : barre latérale (ordinateur) ou onglets (téléphone).
+      const nav = (await pg.locator('.app-sidebar').boundingBox()) ?? (await pg.locator('.app-tabbar').boundingBox());
+      const vw = pg.viewportSize()?.width ?? 0, vh = pg.viewportSize()?.height ?? 0;
+      if (!nav || nav.x + nav.width > vw + 1 || nav.y + nav.height > vh + 1) errors.push(`${name}${route}: navigation absente ou hors écran`);
       await pg.close();
     }
   }

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { BrandMark } from "../components/Shell";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
@@ -10,7 +11,7 @@ import { Icon } from "../components/Icons";
 
 export interface PublicStatus { billingEnabled: boolean; services: { ai: boolean; voice: boolean; google: boolean; microsoft: boolean; automationApi: boolean } }
 export const usePublicStatus = () => useQuery({ queryKey: ["public-status"], queryFn: () => api<PublicStatus>("/api/public/status"), staleTime: 60_000 });
-export function Brand() { return <Link className="marketing-brand" to="/" aria-label="Waverti, accueil"><span aria-hidden>✳</span>Waverti<span className="brand-dot">.</span></Link>; }
+export function Brand() { return <Link className="marketing-brand" to="/" aria-label="Waverti, accueil"><span aria-hidden className="brand-glyph"><BrandMark size={30} /></span>Waverti<span className="brand-dot">.</span></Link>; }
 function Arrow() { return <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden><path d="M5 12h14m-5-5 5 5-5 5" /></svg>; }
 function Reveal({ children, className = "" }: { children: ReactNode; className?: string }) { return <motion.div className={className} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: .12 }} transition={{ duration: .65, ease: [.22, 1, .36, 1] }}>{children}</motion.div>; }
 
