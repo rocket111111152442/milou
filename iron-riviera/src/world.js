@@ -529,7 +529,7 @@ export function createWorld(canvas, { onProgress } = {}) {
     return g;
   }
   frame(P.salle, 1.6, 2.13, [-HX + 0.06, 1.95, -6.5], PI / 2, 1);
-  frame(P.club, 2.7, 1.8, [-HX + 0.06, 2.0, -9.3], PI / 2, 1);
+  frame(P.club, 2.15, 1.93, [-HX + 0.06, 2.0, -9.3], PI / 2, 1);
   frame(P.cross, 1.95, 1.3, [2.9, 1.75, -16.3], -0.62, 2, { totem: true });
   frame(P.wod, 2.1, 1.4, [-HX + 0.06, 2.0, -23.0], PI / 2, 3, { glow: 0xff5a5a });
   frame(P.zen, 2.1, 1.4, [HX - 0.06, 2.0, -23.35], -PI / 2, 4, { glow: 0xffb070 });
@@ -685,7 +685,7 @@ export function createWorld(canvas, { onProgress } = {}) {
     // Cadres : s'illuminent quand on approche de leur section
     frames.forEach((f) => {
       const near = 1 - smooth(0.0, 0.9, Math.abs(s - f.stop));
-      const b = (0.25 + 0.75 * Lg) * (0.55 + 0.45 * near);
+      const b = (0.25 + 0.75 * Lg) * (0.6 + 0.55 * near);
       f.mat.color.setScalar(b);
       if (f.g.userData.halo) f.g.userData.halo.material.opacity = 0.2 * near * Lg;
       f.g.rotation.y = f.rotY + Math.sin(time * 0.8 + f.stop) * 0.006 * near;

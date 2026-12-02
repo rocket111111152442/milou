@@ -1,5 +1,8 @@
 import Lenis from 'lenis';
 import { gsap } from 'gsap';
+
+// L'intro suit le temps réel même si les fps s'effondrent (appareils lents)
+gsap.ticker.lagSmoothing(0);
 import { createWorld, STOPS } from './world.js';
 import { DAYS, SCHEDULE, dayIndex, fmt, nextClass, humanDelta, family } from './schedule.js';
 
