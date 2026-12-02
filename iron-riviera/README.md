@@ -33,3 +33,9 @@ Le dossier `site/` est 100 % statique : il se met tel quel sur Netlify, Vercel, 
 - `src/schedule.js` — planning et tarifs repris du site actuel
 - `src/textures.js` — textures générées (sol caoutchouc, plafond, écran planning…)
 - `site/` — HTML, CSS, assets optimisés et bundle
+
+## Assets 3D (CC0)
+
+- Textures PBR (sol caoutchouc `Rubber001`, plâtre `PaintedPlaster017`, bois `Wood089`) : [ambientCG](https://ambientcg.com), CC0.
+- HDRI `crossfit_gym` (reflets uniquement, jamais affiché) et plante `potted_plant_02` : [Poly Haven](https://polyhaven.com), CC0.
+- Préparation web : `python3 tools/prep_3d.py` (lit `raw/acg` et `raw/ph`, écrit `site/assets/3d/`).

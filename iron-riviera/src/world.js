@@ -5,6 +5,11 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TX from './textures.js';
 
 /* ------------------------------------------------------------------ */
@@ -133,6 +138,49 @@ function makeWater(sun) {
   return m;
 }
 
+/* ------------------------------------------------------------------ */
+/*  Géométries détaillées du matériel                                 */
+/* ------------------------------------------------------------------ */
+// Kettlebell (rayon de la cloche = 1, posée sur y = 0) : corps tourné + anse
+function kettlebellGeo() {
+  const prof = [[0, 0], [0.5, 0], [0.62, 0.03], [0.85, 0.2], [0.98, 0.5], [1.0, 0.85], [0.95, 1.2], [0.8, 1.5], [0.62, 1.68], [0.4, 1.78], [0, 1.82]]
+    .map(([x, y]) => new THREE.Vector2(x, y));
+  const body = new THREE.LatheGeometry(prof, 40);
+  const c = new THREE.CatmullRomCurve3([[-0.58, 1.5], [-0.66, 1.95], [-0.5, 2.45], [0, 2.58], [0.5, 2.45], [0.66, 1.95], [0.58, 1.5]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
+  const handle = new THREE.TubeGeometry(c, 40, 0.15, 12);
+  return mergeGeometries([body.toNonIndexed(), handle.toNonIndexed()]);
+}
+// Disque bumper (axe Y, diamètre 1, épaisseur 1) : jante, face creusée, moyeu
+function bumperGeo() {
+  const prof = [[0.1, -0.44], [0.2, -0.44], [0.22, -0.36], [0.4, -0.36], [0.44, -0.46], [0.48, -0.5], [0.5, -0.45],
+    [0.5, 0.45], [0.48, 0.5], [0.44, 0.46], [0.4, 0.36], [0.22, 0.36], [0.2, 0.44], [0.1, 0.44]]
+    .map(([r, y]) => new THREE.Vector2(r, y));
+  return new THREE.LatheGeometry(prof, 48);
+}
+// Prisme hexagonal biseauté (axe Y, rayon 0.5, hauteur 1)
+function hexGeo() {
+  const sh = new THREE.Shape();
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2; sh[i ? 'lineTo' : 'moveTo'](Math.cos(a) * 0.46, Math.sin(a) * 0.46); }
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.9, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 2 });
+  g.translate(0, 0, -0.45); g.rotateX(-PI / 2); g.computeVertexNormals();
+  return g;
+}
+// Montant de rig 75x75 percé tous les 10 cm (UV répétées sur la hauteur)
+function uprightGeo(h = 2.8) {
+  const g = new THREE.BoxGeometry(0.075, h, 0.075);
+  const uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) if (i < 8 || (i >= 16 && i < 24)) uv.setY(i, uv.getY(i) * h / 0.1);
+  return g;
+}
+function holesTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = '#2a2b2f'; x.fillRect(0, 0, 64, 64);
+  x.fillStyle = '#050505'; x.beginPath(); x.arc(32, 32, 11, 0, PI * 2); x.fill();
+  x.strokeStyle = '#4a4c52'; x.lineWidth = 2; x.beginPath(); x.arc(32, 32, 12, PI * 0.9, PI * 1.6); x.stroke();
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 /* ================================================================== */
 export function createWorld(canvas, { onProgress } = {}) {
   const isMobile = matchMedia('(max-width: 820px), (pointer: coarse)').matches;
@@ -156,8 +204,19 @@ export function createWorld(canvas, { onProgress } = {}) {
   /* ---------- chargement des photos ---------- */
   const manager = new THREE.LoadingManager();
   manager.onProgress = (_u, done, total) => onProgress && onProgress(done / total);
+  // aperçu autonome : les fichiers sont fournis en data-URI via window.__ASSETS
+  manager.setURLModifier((url) => { const k = url.replace(/^.*?assets\//, ''); return (window.__ASSETS && window.__ASSETS[k]) || url; });
   const loader = new THREE.TextureLoader(manager);
-  const photo = (name) => { const t = loader.load((window.__ASSETS && window.__ASSETS[name]) || `assets/${name}`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; };
+  const photo = (name) => { const t = loader.load(`assets/${name}`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; };
+  const pbr = (name, rx, ry, srgb = false) => {
+    const t = loader.load(`assets/3d/${name}`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = aniso;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
+  };
+  // Reflets : HDRI d'une vraie salle de cross-training (Poly Haven, CC0) — jamais affiché en fond
+  new RGBELoader(manager).load('assets/3d/env.hdr', (hdr) => {
+    hdr.mapping = THREE.EquirectangularReflectionMapping;
+    scene.environment = pmrem.fromEquirectangular(hdr).texture; hdr.dispose();
+  });
   const P = {
     salle: photo('salle.jpg'), club: photo('le-club.jpg'), cross: photo('cross-training.jpg'),
     wod: photo('team-wod.jpg'), zen: photo('body-zen.jpg'), quentin: photo('coach-quentin.jpg'),
@@ -167,12 +226,15 @@ export function createWorld(canvas, { onProgress } = {}) {
 
   /* ---------- matériaux ---------- */
   const M = {
-    wall: new THREE.MeshStandardMaterial({ color: 0x0e0e10, roughness: 0.92 }),
+    wall: new THREE.MeshStandardMaterial({ color: 0x121214, roughness: 0.9, normalMap: pbr('wall_nrm.jpg', L / 2.5, H / 2.5), normalScale: new THREE.Vector2(0.7, 0.7) }),
     blackMetal: new THREE.MeshStandardMaterial({ color: 0x1b1c1f, metalness: 0.75, roughness: 0.38 }),
-    steel: new THREE.MeshStandardMaterial({ color: 0xc9ccd2, metalness: 1, roughness: 0.22 }),
-    rubber: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, metalness: 0 }),
+    steel: new THREE.MeshStandardMaterial({ color: 0xc9ccd2, metalness: 1, roughness: 0.2 }),
+    rubber: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, metalness: 0 }),
     paint: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0.1 }),
-    hex: new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.6, metalness: 0.2 }),
+    hex: new THREE.MeshStandardMaterial({ color: 0x18181a, roughness: 0.55, metalness: 0.0 }),
+    bell: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.35 }),
+    wood: new THREE.MeshStandardMaterial({ map: pbr('wood_col.jpg', 1, 1, true), roughness: 0.7 }),
+    upright: new THREE.MeshStandardMaterial({ map: holesTex(), metalness: 0.6, roughness: 0.42 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x0b1218, roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.28, depthWrite: false, envMapIntensity: 3 }),
   };
   const box = new THREE.BoxGeometry(1, 1, 1);
@@ -182,9 +244,13 @@ export function createWorld(canvas, { onProgress } = {}) {
     color: new Batch(box, M.paint),
     steel: new Batch(cyl, M.steel),
     rubberCyl: new Batch(cyl, M.rubber),
-    hex: new Batch(new THREE.CylinderGeometry(0.5, 0.5, 1, 6), M.hex),
+    hex: new Batch(hexGeo(), M.hex),
+    bell: new Batch(kettlebellGeo(), M.bell),
+    bumper: new Batch(bumperGeo(), M.rubber),
+    plyo: new Batch(new RoundedBoxGeometry(0.76, 0.6, 0.51, 3, 0.025), M.wood),
+    upright: new Batch(uprightGeo(), M.upright),
     sphere: new Batch(new THREE.SphereGeometry(0.5, 28, 18), M.paint),
-    matteSphere: new Batch(new THREE.SphereGeometry(0.5, 20, 14), M.rubber),
+    matteSphere: new Batch(new THREE.SphereGeometry(0.5, 32, 20), M.rubber),
     torus: new Batch(new THREE.TorusGeometry(1, 0.17, 10, 28), M.paint),
     shadow: new Batch(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: TX.radial('rgba(0,0,0,.75)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false, color: 0x000000 })),
   };
@@ -194,10 +260,14 @@ export function createWorld(canvas, { onProgress } = {}) {
   /*  STRUCTURE                                                       */
   /* ================================================================ */
   const room = new THREE.Group(); scene.add(room);
+  const plantSpots = [];
 
   // Sol intérieur (dalles caoutchouc)
-  const floorTex = TX.rubberFloor(aniso); floorTex.repeat.set(W, L);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, L), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.82, metalness: 0.0, envMapIntensity: 0.6 }));
+  // Dalles caoutchouc 1 m (texture EPDM ambientCG + joints), comme dans la vraie salle
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, L), new THREE.MeshStandardMaterial({
+    map: pbr('floor_col.jpg', W, L, true), normalMap: pbr('floor_nrm.jpg', W, L), roughnessMap: pbr('floor_rgh.jpg', W, L),
+    normalScale: new THREE.Vector2(1, 1), roughness: 1, metalness: 0.0, envMapIntensity: 0.7,
+  }));
   floor.rotation.x = -PI / 2; floor.position.set(0, 0, -L / 2); room.add(floor);
 
   // Plafond
@@ -311,7 +381,7 @@ export function createWorld(canvas, { onProgress } = {}) {
   const panelRows = []; for (let z = -2.2; z > -L + 1; z -= 3.05) panelRows.push(z);
   const nPanels = panelXs.length * panelRows.length;
   const panels = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.2, 0.6), new THREE.MeshBasicMaterial({ color: 0xffffff }), nPanels);
-  const refl = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: TX.softRect(), transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false }), nPanels);
+  const refl = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: TX.softRect(), transparent: true, opacity: 0.018, blending: THREE.AdditiveBlending, depthWrite: false }), nPanels);
   {
     let k = 0; const o = new THREE.Object3D();
     panelRows.forEach((z) => panelXs.forEach((x) => {
@@ -327,17 +397,15 @@ export function createWorld(canvas, { onProgress } = {}) {
   /* ================================================================ */
   /*  ÉQUIPEMENT                                                      */
   /* ================================================================ */
+
   const KB_COLORS = [0xff5aa5, 0x2f6dff, 0xf5c518, 0x7a4cd9, 0x2bb24c, 0xff7a1a, 0xe02424];
 
   function kettlebell(x, z, idx, y = 0) {
     const s = 0.75 + idx * 0.06, r = 0.105 * s;
-    stamp([
-      { b: B.sphere, p: [0, r, 0], s: [2 * r, 2 * r * 0.95, 2 * r], tint: true },
-      { b: B.torus, p: [0, 1.78 * r, 0], s: [0.62 * r, 0.75 * r, 0.62 * r], color: 0x1d1d20 },
-    ], [x, y, z], (x * 7 + z * 3) % PI, 1, KB_COLORS[idx % KB_COLORS.length]);
+    stamp([{ b: B.bell, s: [r, r * 0.92, r], tint: true }], [x, y, z], (x * 7 + z * 3) % PI, 1, KB_COLORS[idx % KB_COLORS.length]);
     if (y === 0) shadow(x, z, 0.42 * s);
   }
-  function plate(color, rP = 0.225, w = 0.06) { return { b: B.rubberCyl, r: [0, 0, PI / 2], s: [2 * rP, w, 2 * rP], color }; }
+  function plate(color, rP = 0.225, w = 0.06) { return { b: B.bumper, r: [0, 0, PI / 2], s: [2 * rP, w, 2 * rP], color }; }
   function barbell(pos, rotY, plates = [0xd42a2a, 0x2a52d4]) {
     const parts = [
       { b: B.steel, r: [0, 0, PI / 2], s: [0.028, 2.2, 0.028] },
@@ -345,27 +413,31 @@ export function createWorld(canvas, { onProgress } = {}) {
       { b: B.steel, p: [-0.9, 0, 0], r: [0, 0, PI / 2], s: [0.05, 0.42, 0.05] },
     ];
     let off = 0.74;
-    plates.forEach((c) => { [1, -1].forEach((sg) => parts.push({ ...plate(c), p: [sg * off, 0, 0] })); off += 0.07; });
+    plates.forEach((c) => { [1, -1].forEach((sg) => parts.push({ ...plate(c), p: [sg * off, 0, 0] }, { b: B.steel, p: [sg * off, 0, 0], r: [0, 0, PI / 2], s: [0.052, 0.062, 0.052] })); off += 0.07; });
+    [1, -1].forEach((sg) => parts.push({ b: B.steel, p: [sg * (off - 0.01), 0, 0], r: [0, 0, PI / 2], s: [0.075, 0.03, 0.075] })); // colliers
     stamp(parts, pos, rotY);
   }
   function rigFrame(x0, x1, z) {
     stamp([
-      { b: B.metal, p: [x0, 1.4, 0], s: [0.075, 2.8, 0.075] },
-      { b: B.metal, p: [x1, 1.4, 0], s: [0.075, 2.8, 0.075] },
+      { b: B.upright, p: [x0, 1.4, 0] },
+      { b: B.upright, p: [x1, 1.4, 0] },
       { b: B.metal, p: [(x0 + x1) / 2, 2.78, 0], s: [Math.abs(x1 - x0), 0.075, 0.075] },
       { b: B.metal, p: [(x0 + x1) / 2, 0.04, 0], s: [Math.abs(x1 - x0) + 0.3, 0.06, 0.1] },
       { b: B.metal, p: [x0, 1.33, 0.07], s: [0.08, 0.06, 0.08] },
     ], [0, 0, z]);
   }
-  function plant(x, y, z, s = 1) {
-    const parts = [{ b: B.color, p: [0, 0.2, 0], s: [0.06, 0.4, 0.06], color: 0x3a2a1c }];
-    const r = TX.rng(Math.abs((x * 100 + z * 10) | 0) + 1);
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * PI * 2 + r(), h = 0.35 + r() * 0.5;
-      parts.push({ b: B.matteSphere, p: [Math.cos(a) * 0.22, h, Math.sin(a) * 0.22], r: [r() - 0.5, a, 0.6], s: [0.42, 0.08, 0.2], color: r() > 0.5 ? 0x1f3d24 : 0x2c5232 });
-    }
-    stamp(parts, [x, y, z], 0, s);
-  }
+  function plant(x, y, z, s = 1) { plantSpots.push([x, y, z, s]); }
+
+  /* ---- Plantes : modèle scanné Poly Haven « potted_plant_02 » (CC0) ---- */
+  new GLTFLoader(manager).setResourcePath('assets/3d/').load('assets/3d/plant.gltf', (gltf) => {
+    const src = gltf.scene;
+    const bb = new THREE.Box3().setFromObject(src); const h = bb.max.y - bb.min.y;
+    src.traverse((o) => { if (o.isMesh) { o.material.envMapIntensity = 0.6; if (o.material.map) o.material.map.anisotropy = aniso; } });
+    plantSpots.forEach(([x, y, z, s], i) => {
+      const m = src.clone(); m.scale.setScalar((0.95 * s) / h); m.position.set(x, y - bb.min.y * m.scale.y, z); m.rotation.y = i * 2.1; room.add(m);
+      if (y < 0.01) { const sh = new THREE.Mesh(B.shadow.geo, B.shadow.mat); sh.rotation.x = -PI / 2; sh.scale.setScalar(0.8 * s); sh.position.set(x, 0.004, z); room.add(sh); }
+    });
+  });
 
   /* ---- Zone 1 : entrée / accueil ---- */
   // Comptoir d'accueil
@@ -376,8 +448,6 @@ export function createWorld(canvas, { onProgress } = {}) {
   ], [4.6, 0, -2.4], -PI / 2);
   shadow(4.6, -2.4, 1.4, 3);
   plant(-6.2, 0, -1.4, 1.3); plant(-6.2, 0, -11.6, 1.2);
-  stamp([{ b: B.color, p: [0, 0.2, 0], s: [0.5, 0.4, 0.5], color: 0x1a1a1c }], [-6.2, 0, -1.4]);
-  stamp([{ b: B.color, p: [0, 0.2, 0], s: [0.5, 0.4, 0.5], color: 0x1a1a1c }], [-6.2, 0, -11.6]);
 
   /* ---- Zone 2 : Cross training (rig mural à droite) ---- */
   const rigZ = [-8.9, -10.65, -12.4, -14.15, -15.9];
@@ -392,7 +462,7 @@ export function createWorld(canvas, { onProgress } = {}) {
   });
   // Piles de disques
   [[4.25, -10.2], [4.25, -14.6]].forEach(([x, z]) => {
-    [0x111111, 0xd42a2a, 0x2a52d4, 0xf5c518, 0x2bb24c].forEach((c, i) => stamp([{ b: B.rubberCyl, s: [0.45, 0.06, 0.45], color: c }], [x, 0.03 + i * 0.062, z], i * 0.4));
+    [0x111111, 0xd42a2a, 0x2a52d4, 0xf5c518, 0x2bb24c].forEach((c, i) => stamp([{ b: B.bumper, s: [0.45, 0.06, 0.45], color: c }, { b: B.steel, s: [0.052, 0.062, 0.052] }], [x, 0.03 + i * 0.062, z], i * 0.4));
     shadow(x, z, 0.7);
   });
   barbell([1.6, 0.225, -12.6], 0.15, [0xd42a2a, 0x2bb24c]); shadow(1.6, -12.6, 2.4, 0.6, 0.15);
@@ -403,7 +473,7 @@ export function createWorld(canvas, { onProgress } = {}) {
   for (let i = 0; i < 7; i++) { kettlebell(-6.62, -12.3 - i * 0.5, i, 0.52); kettlebell(-6.62, -12.3 - i * 0.5, 6 - i, 1.07); }
   for (let i = 0; i < 6; i++) kettlebell(-4.1 + (i % 2) * 0.1, -12.6 - i * 0.55, i);
   // Box de pliométrie
-  [[0, 0], [0.08, 0.61], [-0.04, 1.22]].forEach(([dx, y], i) => stamp([{ b: B.color, p: [0, 0.3, 0], s: [0.76, 0.6, 0.51], color: 0x8e6236 }], [-5.4 + dx, y, -16.6], i * 0.12));
+  [[0, 0], [0.08, 0.61], [-0.04, 1.22]].forEach(([dx, y], i) => stamp([{ b: B.plyo, p: [0, 0.3, 0] }], [-5.4 + dx, y, -16.6], i * 0.12));
   shadow(-5.4, -16.6, 1.1, 0.9);
   // Wall balls
   for (let i = 0; i < 5; i++) stamp([{ b: B.matteSphere, s: [0.35, 0.35, 0.35], color: i % 2 ? 0x1b1b1d : 0x24242a }], [-6.55, 0.18 + (i > 2 ? 0.32 : 0), -17.4 - (i % 3) * 0.38]);
@@ -464,7 +534,6 @@ export function createWorld(canvas, { onProgress } = {}) {
     if ((i + j) % 3 === 1) stamp([{ b: B.color, p: [0, 0.06, 0], s: [0.23, 0.12, 0.15], color: 0xb89eda }, { b: B.color, p: [0.3, 0.06, 0], s: [0.23, 0.12, 0.15], color: 0xb89eda }], [x - 0.6, 0.012, z], ry);
   }));
   plant(-6.1, 0, -24.0, 1.5); plant(-6.1, 0, -30.0, 1.4); plant(6.2, 0, -30.4, 1.2);
-  [[-6.1, -24.0], [-6.1, -30.0], [6.2, -30.4]].forEach(([x, z]) => stamp([{ b: B.rubberCyl, p: [0, 0.25, 0], s: [0.55, 0.5, 0.55], color: 0xb5ada0 }], [x, 0, z]));
   // Miroir (vrai reflet)
   const mirror = new Reflector(new THREE.PlaneGeometry(5.0, 2.3), {
     textureWidth: isMobile ? 512 : 1024 * dpr, textureHeight: isMobile ? 256 : 420 * dpr, color: 0x8a8f94, clipBias: 0.003,
@@ -483,7 +552,7 @@ export function createWorld(canvas, { onProgress } = {}) {
   for (let tier = 0; tier < 2; tier++) for (let i = 0; i < 11; i++) {
     const w = 0.7 + i * 0.04, x = tier ? 6.42 : 6.12, y = tier ? 0.98 : 0.78, z = -33.0 - i * 0.46;
     stamp([
-      { b: B.steel, r: [PI / 2, 0, 0], s: [0.03, 0.14, 0.03] },
+      { b: B.steel, r: [PI / 2, 0, 0], s: [0.032, 0.17, 0.032] },
       { b: B.hex, p: [0, 0, 0.1 * w], r: [PI / 2, 0, 0], s: [0.13 * w, 0.075 * w, 0.13 * w] },
       { b: B.hex, p: [0, 0, -0.1 * w], r: [PI / 2, 0, 0], s: [0.13 * w, 0.075 * w, 0.13 * w] },
     ], [x, y, z], PI / 2);
@@ -501,7 +570,7 @@ export function createWorld(canvas, { onProgress } = {}) {
   [-41.0, -43.0].forEach((z) => stamp([{ b: B.color, p: [0, 0.45, 0], s: [1.25, 0.09, 0.32], color: 0x141416 }, { b: B.metal, p: [-0.5, 0.22, 0], s: [0.06, 0.44, 0.28] }, { b: B.metal, p: [0.5, 0.22, 0], s: [0.06, 0.44, 0.28] }], [-4.6, 0, z], 0.1));
   [-44.6, -47.0].forEach((z) => stamp([{ b: B.torus, r: [0, PI / 2, 0], s: [0.32, 0.32, 0.4], color: 0xe9e6df }, { b: B.torus, r: [0, PI / 2, 0], s: [0.17, 0.17, 0.4], color: 0xd42a2a }], [-HX + 0.06, 3.05, z]));
   [[5.4, -46.6], [-5.6, -45.6]].forEach(([x, z], k) => {
-    [0, 0.61].forEach((y, i) => stamp([{ b: B.color, p: [0, 0.3, 0], s: [0.76, 0.6, 0.51], color: 0x8e6236 }], [x, y, z], k + i * 0.2));
+    [0, 0.61].forEach((y, i) => stamp([{ b: B.plyo, p: [0, 0.3, 0] }], [x, y, z], k + i * 0.2));
     shadow(x, z, 1.1, 0.9);
   });
   rigFrame(-6.6, -5.35, -47.6); rigFrame(-6.6, -5.35, -49.2);
@@ -548,8 +617,8 @@ export function createWorld(canvas, { onProgress } = {}) {
         void main(){ vec3 p = position; float t = uTime * (0.02 + aRnd * 0.03);
           p.y = mod(p.y + t, ${H.toFixed(1)}); p.x += sin(uTime * 0.2 + aRnd * 30.0) * 0.25; p.z += cos(uTime * 0.17 + aRnd * 20.0) * 0.25;
           vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
-          gl_PointSize = (2.0 + aRnd * 3.0) * uPR * (6.0 / -mv.z); vA = smoothstep(0.0, 0.6, p.y) * (0.4 + aRnd * 0.6); }`,
-      fragmentShader: `uniform float uOp; varying float vA; void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d) * vA * uOp; gl_FragColor = vec4(vec3(1.0, 0.95, 0.88) * a, a); }`,
+          gl_PointSize = (1.2 + aRnd * 1.8) * uPR * (6.0 / -mv.z); vA = smoothstep(0.0, 0.6, p.y) * (0.4 + aRnd * 0.6); }`,
+      fragmentShader: `uniform float uOp; varying float vA; void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d) * vA * uOp * 0.45; gl_FragColor = vec4(vec3(1.0, 0.95, 0.88) * a, a); }`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     });
     const p = new THREE.Points(g, mat); p.frustumCulled = false; room.add(p); return mat;
@@ -607,6 +676,20 @@ export function createWorld(canvas, { onProgress } = {}) {
   const composer = new EffectComposer(renderer, rt);
   composer.setPixelRatio(dpr);
   composer.addPass(new RenderPass(scene, camera));
+  // Occlusion ambiante (ombres de contact sous le matériel, coins de la pièce) — ordinateur uniquement
+  let gtao = null;
+  if (!isMobile) {
+    gtao = new GTAOPass(scene, camera, innerWidth * dpr, innerHeight * dpr);
+    gtao.updateGtaoMaterial({ radius: 0.55, distanceExponent: 1.5, thickness: 1.2, scale: 1.25, samples: 12, distanceFallOff: 1 });
+    gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+    gtao.blendIntensity = 1.0;
+    // les plans transparents (halos, verre, reflets) ne doivent pas projeter d'occlusion
+    gtao.overrideVisibility = function () {
+      const cache = this._visibilityCache;
+      this.scene.traverse((o) => { cache.set(o, o.visible); if (o.isPoints || o.isLine || (o.material && o.material.transparent) || o.renderOrder < 0) o.visible = false; });
+    };
+    composer.addPass(gtao);
+  }
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.42, 0.32, 0.9);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
@@ -717,7 +800,7 @@ export function createWorld(canvas, { onProgress } = {}) {
   }
   function setQuality(lowPower) {
     if (!lowPower) return;
-    dpr = Math.min(dpr, 1); renderer.setPixelRatio(dpr); composer.setPixelRatio(dpr); resize();
+    dpr = Math.min(dpr, 1); renderer.setPixelRatio(dpr); composer.setPixelRatio(dpr); if (gtao) gtao.enabled = false; resize();
   }
   resize();
 

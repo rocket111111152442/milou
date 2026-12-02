@@ -2,10 +2,12 @@
 import base64, pathlib, re, json, sys
 root = pathlib.Path(__file__).parent / 'site'
 out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else 'iron-riviera-preview.html')
+MIME = {'.png': 'image/png', '.jpg': 'image/jpeg', '.hdr': 'application/octet-stream',
+        '.bin': 'application/octet-stream', '.gltf': 'model/gltf+json'}
 def uri(p):
-    mime = 'image/png' if p.suffix == '.png' else 'image/jpeg'
-    return f'data:{mime};base64,' + base64.b64encode(p.read_bytes()).decode()
-assets = {p.name: uri(p) for p in (root / 'assets').iterdir()}
+    return f'data:{MIME[p.suffix]};base64,' + base64.b64encode(p.read_bytes()).decode()
+adir = root / 'assets'
+assets = {p.relative_to(adir).as_posix(): uri(p) for p in sorted(adir.rglob('*')) if p.is_file()}
 html = (root / 'index.html').read_text()
 css = (root / 'style.css').read_text()
 js = (root / 'app.js').read_text()
