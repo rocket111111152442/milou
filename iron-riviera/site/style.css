@@ -320,3 +320,6 @@ body.show-marquee .marquee { opacity: 1; }
 /* Sans WebGL : fond photo fixe, le contenu reste accessible */
 body.no-webgl #gl, body.no-webgl .minimap { display: none; }
 body.no-webgl { background: linear-gradient(rgba(7,7,8,.7), rgba(7,7,8,.85)), url("assets/salle.jpg") center / cover fixed; }
+
+.foot small { display: block; margin-top: .35em; font-size: .78em; opacity: .55; }
+.foot small a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }

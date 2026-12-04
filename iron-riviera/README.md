@@ -39,3 +39,5 @@ Le dossier `site/` est 100 % statique : il se met tel quel sur Netlify, Vercel, 
 - Textures PBR (sol caoutchouc `Rubber001`, plâtre `PaintedPlaster017`, bois `Wood089`) : [ambientCG](https://ambientcg.com), CC0.
 - HDRI `crossfit_gym` (reflets uniquement, jamais affiché) et plante `potted_plant_02` : [Poly Haven](https://polyhaven.com), CC0.
 - Préparation web : `python3 tools/prep_3d.py` (lit `raw/acg` et `raw/ph`, écrit `site/assets/3d/`).
+- Salle 3D : « [Modular Gym](https://sketchfab.com/3d-models/86e8cc43d76c44e3925e625fdab155f3) » par Kristen Brown, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (crédit affiché en pied de page, obligatoire). Modifications : murs foncés, extrémités retirées, plafond LED, matériel et photos ajoutés.
+  Conversion : `python3 -I tools/usdz_to_glb.py raw/modular_gym/x site/assets/3d/gym.glb 1024 <objets à exclure>` (voir l'en-tête du script ; `pip install usd-core`).

@@ -4,7 +4,6 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Reflector } from 'three/addons/objects/Reflector.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -15,21 +14,22 @@ import * as TX from './textures.js';
 /* ------------------------------------------------------------------ */
 /*  Dimensions de la salle (mètres)                                   */
 /* ------------------------------------------------------------------ */
-const W = 14, HX = W / 2, L = 50, H = 4.2;
-const DOOR_W = 7, DOOR_H = 2.9;
+// Salle = modèle 3D « Modular Gym » (Kristen Brown, Sketchfab, CC-BY 4.0) tourné de 90° : 8 m x 13,3 m x 3 m
+const W = 8, HX = W / 2, L = 13.32, H = 3.0;
+const DOOR_W = 3.0, DOOR_H = 2.35;
 const PI = Math.PI;
 
 /* Points de vue (un par section du site) */
 export const STOPS = [
-  { pos: [-3.4, 1.55, 12.5], look: [-2.2, 2.45, -6], posM: [0, 1.5, 16], lookM: [0, 2.9, -6] },        // 0 façade
-  { pos: [1.9, 1.7, -2.4], look: [-7, 1.85, -12.5], lookM: [-7, 1.95, -7.9] },                         // 1 le club
-  { pos: [-2.2, 1.75, -8.2], look: [7, 1.35, -11.2], lookM: [6, 1.5, -12.6] },                         // 2 cross training
-  { pos: [2.3, 1.7, -14.6], look: [-6, 1.3, -24], lookM: [-6, 1.4, -20.2] },                           // 3 hiit
-  { pos: [-2.2, 1.85, -21.6], look: [7, 0.9, -26.5], lookM: [7, 1.5, -24.2] },                         // 4 zen
-  { pos: [2.0, 1.75, -29.4], look: [-7, 1.95, -36.5], lookM: [-7, 2.0, -34.2] },                       // 5 coachs
-  { pos: [-2.0, 1.75, -35.6], look: [7, 1.95, -42.2], posM: [-1.2, 1.75, -36.4], lookM: [7, 2.0, -40.7] }, // 6 planning
-  { pos: [0, 1.75, -39.0], look: [0, 1.45, -50], posM: [0, 1.75, -38.0], lookM: [0, 2.2, -50] },       // 7 formules
-  { pos: [0, 2.0, -57.5], look: [0, 1.4, -200] },                                                      // 8 contact / mer
+  { pos: [-1.5, 1.55, 9.0], look: [-0.6, 2.1, -6], posM: [0, 1.5, 11.5], lookM: [0, 2.5, -6] },          // 0 façade
+  { pos: [1.5, 1.62, -0.75], look: [-4, 1.5, -2.5], lookM: [-4, 1.6, -1.6] },                           // 1 le club
+  { pos: [-1.6, 1.62, -0.6], look: [4, 1.35, -2.9], lookM: [4, 1.4, -2.4] },                           // 2 cross training
+  { pos: [1.4, 1.68, -2.5], look: [-4, 1.3, -7.6], lookM: [-4, 1.5, -6.9] },                          // 3 hiit
+  { pos: [0.2, 1.75, -5.3], look: [4, 1.45, -10.6], lookM: [4, 1.6, -10.0] },                          // 4 zen
+  { pos: [1.6, 1.95, -9.7], look: [-4, 1.7, -12.3], lookM: [-4, 1.8, -12.0] },                        // 5 coachs
+  { pos: [0.35, 1.62, -10.1], look: [1.25, 1.55, -13.3], posM: [0.5, 1.62, -10.0], lookM: [2.75, 1.7, -13.3] }, // 6 planning
+  { pos: [0, 1.62, -6.6], look: [0, 1.35, -13.3], posM: [0, 1.62, -5.6], lookM: [0, 1.9, -13.3] },     // 7 formules
+  { pos: [0, 2.0, -L - 7.5], look: [0, 1.4, -200] },                                                   // 8 contact / mer
 ];
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -134,7 +134,7 @@ function makeWater(sun) {
     fog: false,
   });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(7000, 7000), mat);
-  m.rotation.x = -PI / 2; m.position.set(0, -0.7, -53 - 3500);
+  m.rotation.x = -PI / 2; m.position.set(0, -0.7, -L - 3 - 3500);
   return m;
 }
 
@@ -275,14 +275,12 @@ export function createWorld(canvas, { onProgress } = {}) {
   const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(W, L), new THREE.MeshStandardMaterial({ map: ceilTex, roughness: 0.95, color: 0x707176 }));
   ceiling.rotation.x = PI / 2; ceiling.position.set(0, H, -L / 2); room.add(ceiling);
 
-  // Murs latéraux
-  const wallL = new THREE.Mesh(new THREE.PlaneGeometry(L, H), M.wall); wallL.rotation.y = PI / 2; wallL.position.set(-HX, H / 2, -L / 2); room.add(wallL);
-  const wallR = new THREE.Mesh(new THREE.PlaneGeometry(L, H), M.wall); wallR.rotation.y = -PI / 2; wallR.position.set(HX, H / 2, -L / 2); room.add(wallR);
+  // Murs latéraux : ceux du modèle 3D (chargé plus bas)
 
   // Mur du fond avec ouverture
   const sideW = (W - DOOR_W) / 2;
   [[-HX + sideW / 2, H / 2, sideW, H], [HX - sideW / 2, H / 2, sideW, H], [0, DOOR_H + (H - DOOR_H) / 2, DOOR_W, H - DOOR_H]].forEach(([x, y, w, h]) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.3), M.wall); m.position.set(x, y, -L - 0.15); room.add(m);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.3), M.wall); m.position.set(x, y, -L - 0.15); room.add(m); m.scale.x = 1 + 0.32 / w;
   });
   // Rideau métallique
   const slatTex = TX.slats(); slatTex.repeat.set(1, DOOR_H / 0.5);
@@ -293,11 +291,11 @@ export function createWorld(canvas, { onProgress } = {}) {
 
   // Logo au-dessus du rideau
   const logoMat = new THREE.MeshBasicMaterial({ map: P.logo, transparent: true, depthWrite: false, color: new THREE.Color(1.6, 1.6, 1.6) });
-  const logoBack = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6 * 174 / 767), logoMat);
-  logoBack.position.set(0, 3.56, -L + 0.01); room.add(logoBack);
+  const logoBack = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.5 * 174 / 767), logoMat);
+  logoBack.position.set(0, (DOOR_H + H) / 2 + 0.02, -L + 0.01); room.add(logoBack);
   // Logo au sol (peinture)
-  const floorLogo = new THREE.Mesh(new THREE.PlaneGeometry(6, 6 * 174 / 767), new THREE.MeshBasicMaterial({ map: P.logo, transparent: true, opacity: 0.09, depthWrite: false }));
-  floorLogo.rotation.x = -PI / 2; floorLogo.position.set(0, 0.006, -45.5); room.add(floorLogo);
+  const floorLogo = new THREE.Mesh(new THREE.PlaneGeometry(4, 4 * 174 / 767), new THREE.MeshBasicMaterial({ map: P.logo, transparent: true, opacity: 0.09, depthWrite: false }));
+  floorLogo.rotation.x = -PI / 2; floorLogo.position.set(0, 0.006, -L + 2.2); room.add(floorLogo);
 
   /* ---------- Façade (avant) ---------- */
   const concTex = TX.concrete(aniso); concTex.repeat.set(6, 3);
@@ -336,51 +334,36 @@ export function createWorld(canvas, { onProgress } = {}) {
   const sidewalk = new THREE.Mesh(new THREE.PlaneGeometry(60, 40), new THREE.MeshStandardMaterial({ map: (() => { const t = TX.concrete(aniso); t.repeat.set(30, 20); return t; })(), color: 0x55565a, roughness: 0.55, metalness: 0.1 }));
   sidewalk.rotation.x = -PI / 2; sidewalk.position.set(0, -0.001, 20); room.add(sidewalk);
   // Bacs à plantes devant l'entrée
-  [-3.2, 3.2].forEach((x) => {
+  [-2.9, 2.9].forEach((x) => {
     stamp([{ b: B.color, p: [0, 0.35, 0], s: [0.7, 0.7, 0.7], color: 0x1a1a1c }], [x, 0, 1.2]);
     plant(x, 0.7, 1.2, 1.1);
   });
-
-  /* ---------- Rideaux (fenêtres) ---------- */
-  const curtainMat = new THREE.MeshStandardMaterial({ color: 0x5d5e62, roughness: 1, emissive: 0x161719, side: THREE.DoubleSide });
-  function curtain(x, z, w, rotY) {
-    const g = new THREE.PlaneGeometry(w, 3.3, Math.round(w * 26), 1);
-    const pa = g.attributes.position;
-    for (let i = 0; i < pa.count; i++) pa.setZ(i, Math.sin(pa.getX(i) * 13) * 0.045 + Math.sin(pa.getX(i) * 5.1) * 0.02);
-    g.computeVertexNormals();
-    const m = new THREE.Mesh(g, curtainMat); m.position.set(x, 1.85, z); m.rotation.y = rotY; room.add(m);
-    // rail
-    stamp([{ b: B.metal, s: [0.05, 0.05, w + 0.2] }], [x + (rotY > 0 ? 0.05 : -0.05), 3.55, z]);
-  }
-  curtain(HX - 0.12, -3.6, 2.2, -PI / 2); curtain(HX - 0.12, -6.4, 2.2, -PI / 2);
-  curtain(-HX + 0.12, -25.4, 2.3, PI / 2); curtain(-HX + 0.12, -28.4, 2.3, PI / 2);
 
   /* ================================================================ */
   /*  LUMIÈRES                                                        */
   /* ================================================================ */
   const hemi = new THREE.HemisphereLight(0xf2f4ff, 0x18181c, 0.0); scene.add(hemi);
-  const mainLights = [-5, -14, -24, -34, -44].map((z) => { const l = new THREE.PointLight(0xfff4e8, 0, 0, 2); l.position.set(0, 3.85, z); scene.add(l); return l; });
+  const mainLights = [-1.6, -5.2, -8.8, -12.0].map((z) => { const l = new THREE.PointLight(0xfff4e8, 0, 0, 2); l.position.set(0, H - 0.4, z); scene.add(l); return l; });
   const accents = [
-    { c: 0xff2d3a, p: [-6.2, 2.4, -19.6], i: 7, strip: [-HX + 0.03, -16.4, -22.9] },
-    { c: 0xffa24a, p: [5.6, 2.7, -26.8], i: 6, strip: [HX - 0.03, -21.9, -30.2] },
-    { c: 0x3b6dff, p: [-6.1, 2.7, -34.2], i: 9, strip: [-HX + 0.03, -31.4, -36.8] },
-    { c: 0x9fb6ff, p: [6.0, 2.6, -40.6], i: 4, strip: [HX - 0.03, -38.8, -42.6] },
-    { c: 0xffffff, p: [5.8, 2.6, -12.4], i: 4, strip: [HX - 0.03, -8.4, -16.6] },
+    { c: 0xffffff, p: [3.0, 2.2, -1.6], i: 2.2, strip: [HX - 0.03, -0.12, -2.25] },       // cross
+    { c: 0xff2d3a, p: [-3.0, 2.0, -6.6], i: 2.6, strip: [-HX + 0.2, -5.25, -8.05] },      // hiit
+    { c: 0xffa24a, p: [3.0, 2.2, -9.9], i: 2.2, strip: [HX - 0.03, -8.4, -11.4] },        // zen
+    { c: 0x3b6dff, p: [-3.0, 2.2, -11.9], i: 3.0, strip: [-HX + 0.03, -10.6, -13.22] },   // coachs
   ].map((a) => {
     const l = new THREE.PointLight(a.c, 0, 0, 2); l.position.set(...a.p); scene.add(l);
     // bandes LED verticales
     const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(a.c) });
-    [a.strip[1], a.strip[2]].forEach((z) => { const s = new THREE.Mesh(new THREE.BoxGeometry(0.04, H - 0.2, 0.04), mat); s.position.set(a.strip[0], H / 2, z); room.add(s); });
+    [a.strip[1], a.strip[2]].forEach((z) => { const s = new THREE.Mesh(new THREE.BoxGeometry(0.035, H - 0.25, 0.035), mat); s.position.set(a.strip[0], H / 2, z); room.add(s); });
     return { l, mat, i: a.i, base: new THREE.Color(a.c) };
   });
   const sunLight = new THREE.DirectionalLight(0xffa060, 0); sunLight.position.set(0, 6, -120); sunLight.target.position.set(0, 0, -40); scene.add(sunLight, sunLight.target);
   const moon = new THREE.DirectionalLight(0x6f86ff, 0.35); moon.position.set(6, 10, 20); scene.add(moon);
 
   // Dalles LED du plafond (instanciées) + reflets au sol
-  const panelXs = [-4.2, -1.4, 1.4, 4.2];
-  const panelRows = []; for (let z = -2.2; z > -L + 1; z -= 3.05) panelRows.push(z);
+  const panelXs = [-2.3, 0, 2.3];
+  const panelRows = []; for (let z = -1.3; z > -L + 0.8; z -= 2.4) panelRows.push(z);
   const nPanels = panelXs.length * panelRows.length;
-  const panels = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.2, 0.6), new THREE.MeshBasicMaterial({ color: 0xffffff }), nPanels);
+  const panels = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.6, 0.6), new THREE.MeshBasicMaterial({ color: 0xffffff }), nPanels);
   const refl = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: TX.softRect(), transparent: true, opacity: 0.018, blending: THREE.AdditiveBlending, depthWrite: false }), nPanels);
   {
     let k = 0; const o = new THREE.Object3D();
@@ -439,142 +422,47 @@ export function createWorld(canvas, { onProgress } = {}) {
     });
   });
 
-  /* ---- Zone 1 : entrée / accueil ---- */
-  // Comptoir d'accueil
-  stamp([
-    { b: B.color, p: [0, 0.55, 0], s: [2.6, 1.1, 0.7], color: 0x111113 },
-    { b: B.color, p: [0, 1.12, 0], s: [2.7, 0.05, 0.8], color: 0xd9d4ca },
-    { b: B.color, p: [0, 0.55, 0.36], s: [2.6, 0.03, 0.01], color: 0x3b6dff },
-  ], [4.6, 0, -2.4], -PI / 2);
-  shadow(4.6, -2.4, 1.4, 3);
-  plant(-6.2, 0, -1.4, 1.3); plant(-6.2, 0, -11.6, 1.2);
+  /* ---- La salle : modèle 3D « Modular Gym » de Kristen Brown (Sketchfab, CC-BY 4.0) ----
+     converti avec tools/usdz_to_glb.py ; tourné de 90° pour qu'on y entre par la vitrine */
+  new GLTFLoader(manager).load('assets/3d/gym.glb', (gltf) => {
+    const g = gltf.scene;
+    g.rotation.y = PI / 2; g.position.set(0, 0, -4.0);
+    const seen = new Set();
+    g.traverse((o) => {
+      if (!o.isMesh || seen.has(o.material)) return;
+      const m = o.material; seen.add(m);
+      m.envMapIntensity = 0.85;
+      [m.map, m.normalMap, m.roughnessMap].forEach((t) => t && (t.anisotropy = aniso));
+      // murs noirs comme dans la vraie salle Iron Riviera
+      if (m.name === 'WallsMaterial') { m.color.setRGB(0.05, 0.055, 0.068); m.normalScale.set(0.6, 0.6); }
+    });
+    room.add(g);
+  });
 
-  /* ---- Zone 2 : Cross training (rig mural à droite) ---- */
-  const rigZ = [-8.9, -10.65, -12.4, -14.15, -15.9];
-  rigZ.forEach((z) => rigFrame(6.6, 5.35, z));
-  stamp([{ b: B.metal, p: [5.35, 2.78, 0], s: [0.075, 0.075, 7.1] }, { b: B.metal, p: [6.6, 2.78, 0], s: [0.075, 0.075, 7.1] }], [0, 0, -12.4]);
-  [-9.78, -13.28].forEach((z) => stamp([{ b: B.steel, r: [PI / 2, 0, 0], s: [0.035, 1.75, 0.035] }], [5.35, 2.62, z]));
-  barbell([5.32, 1.4, -9.78], PI / 2, [0xd42a2a]);
-  barbell([5.32, 1.4, -14.98], PI / 2, [0x2a52d4, 0xf5c518]);
-  // Anneaux de gym
-  [-11.2, -11.85].forEach((z) => {
-    stamp([{ b: B.color, p: [0, 2.15, 0], s: [0.035, 1.2, 0.01], color: 0x111111 }, { b: B.torus, p: [0, 1.48, 0], r: [0, PI / 2, 0], s: [0.11, 0.11, 0.11], color: 0x6b4a2a }], [5.95, 0, z]);
-  });
-  // Piles de disques
-  [[4.25, -10.2], [4.25, -14.6]].forEach(([x, z]) => {
-    [0x111111, 0xd42a2a, 0x2a52d4, 0xf5c518, 0x2bb24c].forEach((c, i) => stamp([{ b: B.bumper, s: [0.45, 0.06, 0.45], color: c }, { b: B.steel, s: [0.052, 0.062, 0.052] }], [x, 0.03 + i * 0.062, z], i * 0.4));
-    shadow(x, z, 0.7);
-  });
-  barbell([1.6, 0.225, -12.6], 0.15, [0xd42a2a, 0x2bb24c]); shadow(1.6, -12.6, 2.4, 0.6, 0.15);
-  barbell([-2.8, 0.225, -10.6], -0.25, [0x2a52d4]); shadow(-2.8, -10.6, 2.4, 0.6, -0.25);
-  // Étagère kettlebells (mur gauche)
-  [-12.0, -13.8, -15.6].forEach((z) => stamp([{ b: B.metal, p: [0, 0.6, 0], s: [0.5, 1.2, 0.05] }], [-6.62, 0, z]));
-  [0.5, 1.05].forEach((y) => stamp([{ b: B.metal, s: [0.55, 0.04, 3.7] }], [-6.62, y, -13.8]));
-  for (let i = 0; i < 7; i++) { kettlebell(-6.62, -12.3 - i * 0.5, i, 0.52); kettlebell(-6.62, -12.3 - i * 0.5, 6 - i, 1.07); }
-  for (let i = 0; i < 6; i++) kettlebell(-4.1 + (i % 2) * 0.1, -12.6 - i * 0.55, i);
-  // Box de pliométrie
-  [[0, 0], [0.08, 0.61], [-0.04, 1.22]].forEach(([dx, y], i) => stamp([{ b: B.plyo, p: [0, 0.3, 0] }], [-5.4 + dx, y, -16.6], i * 0.12));
-  shadow(-5.4, -16.6, 1.1, 0.9);
-  // Wall balls
-  for (let i = 0; i < 5; i++) stamp([{ b: B.matteSphere, s: [0.35, 0.35, 0.35], color: i % 2 ? 0x1b1b1d : 0x24242a }], [-6.55, 0.18 + (i > 2 ? 0.32 : 0), -17.4 - (i % 3) * 0.38]);
-  // Totem photo cross training
+  /* ---- Matériel de cross-training ajouté dans les espaces libres ---- */
+  // Entrée gauche : rangée de kettlebells, box de pliométrie, wall balls
+  for (let i = 0; i < 7; i++) kettlebell(-3.45, -0.55 - i * 0.36, i);
+  [[0, 0], [0.05, 0.61]].forEach(([dx, y], i) => stamp([{ b: B.plyo, p: [0, 0.3, 0] }], [3.25 + dx, y, -0.5], 0.08 + i * 0.12));
+  shadow(3.25, -0.5, 1.1, 0.9);
+  for (let i = 0; i < 3; i++) stamp([{ b: B.matteSphere, s: [0.35, 0.35, 0.35], color: i % 2 ? 0x1b1b1d : 0x24242a }], [-2.55 - i * 0.38, 0.18, -4.25]);
+  barbell([-2.1, 0.225, -2.2], PI / 2 + 0.08, [0xd42a2a, 0x2a52d4]); shadow(-2.1, -2.2, 0.6, 2.4);
+  // Fond gauche : disques et barre au sol
+  [0x111111, 0xd42a2a, 0x2a52d4, 0xf5c518, 0x2bb24c].forEach((c, i) => stamp([{ b: B.bumper, s: [0.45, 0.06, 0.45], color: c }, { b: B.steel, s: [0.052, 0.062, 0.052] }], [-3.4, 0.03 + i * 0.062, -12.85], i * 0.4));
+  shadow(-3.4, -12.85, 0.7);
+  barbell([-2.0, 0.225, -12.5], 0.1, [0xf5c518]); shadow(-2.0, -12.5, 2.4, 0.6, 0.1);
+  plant(-3.5, 0, -0.1, 1.15); plant(3.5, 0, -4.5, 1.2);
+
   const frames = [];
-
-  /* ---- Zone 3 : HIIT (air bikes / rameurs / cordes) ---- */
-  const fanTex = TX.fanGrid();
   const fans = [];
-  [-17.6, -19.3, -21.0].forEach((z) => {
-    const parts = [
-      { b: B.metal, p: [0, 0.05, 0], s: [1.25, 0.07, 0.1] },
-      { b: B.metal, p: [0.45, 0.05, 0], s: [0.07, 0.07, 0.55] },
-      { b: B.metal, p: [-0.45, 0.05, 0], s: [0.07, 0.07, 0.55] },
-      { b: B.metal, p: [-0.05, 0.42, 0], r: [0, 0, -0.55], s: [0.07, 0.95, 0.07] },
-      { b: B.metal, p: [-0.32, 0.8, 0], s: [0.05, 0.4, 0.05] },
-      { b: B.color, p: [-0.34, 1.02, 0], s: [0.32, 0.07, 0.24], color: 0x121212 },
-      { b: B.metal, p: [0.3, 0.72, 0], r: [0, 0, 0.35], s: [0.06, 0.6, 0.06] },
-      { b: B.metal, p: [0.22, 1.05, 0.22], r: [0, 0, 0.45], s: [0.04, 0.85, 0.04] },
-      { b: B.metal, p: [0.22, 1.05, -0.22], r: [0, 0, -0.25], s: [0.04, 0.85, 0.04] },
-      { b: B.color, p: [0.42, 1.2, 0], r: [0, 0, 0.4], s: [0.08, 0.16, 0.12], color: 0x0a0a0a },
-    ];
-    stamp(parts, [-4.9, 0, z], 0);
-    const fan = new THREE.Mesh(new THREE.CircleGeometry(0.34, 40), new THREE.MeshStandardMaterial({ map: fanTex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, metalness: 0.4, roughness: 0.5 }));
-    fan.position.set(-4.9 + 0.52, 0.46, z); room.add(fan); fans.push(fan);
-    shadow(-4.9, z, 1.6, 0.8);
-  });
-  [-17.2, -18.6, -20.0].forEach((z) => {
-    stamp([
-      { b: B.metal, p: [0, 0.3, 0], r: [0, 0, 0.06], s: [2.4, 0.06, 0.14] },
-      { b: B.metal, p: [-1.1, 0.12, 0], s: [0.08, 0.22, 0.5] },
-      { b: B.metal, p: [1.0, 0.22, 0], s: [0.1, 0.44, 0.45] },
-      { b: B.rubberCyl, p: [1.12, 0.42, 0], r: [PI / 2, 0, 0], s: [0.55, 0.16, 0.55], color: 0x1a1a1c },
-      { b: B.color, p: [-0.3, 0.38, 0], s: [0.3, 0.06, 0.26], color: 0x101010 },
-      { b: B.metal, p: [1.0, 0.8, 0], r: [0, 0, 0.45], s: [0.04, 0.8, 0.04] },
-      { b: B.color, p: [0.8, 1.15, 0], r: [0, 0, 0.5], s: [0.03, 0.18, 0.24], color: 0x0a0a0a },
-    ], [4.7, 0, z], PI);
-    shadow(4.7, z, 2.6, 0.7);
-  });
-  // Cordes ondulatoires
-  const ropeMat = new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: 0.9 });
-  [0.35, -0.35].forEach((dz, k) => {
-    const pts = [];
-    for (let i = 0; i <= 40; i++) {
-      const t = i / 40;
-      pts.push(new THREE.Vector3(6.85 - t * 5.0, 0.12 + Math.sin(t * PI) * 0.02, -22.4 + dz * t * 2 + Math.sin(t * 9 + k) * 0.18 * t));
-    }
-    const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.022, 8), ropeMat); room.add(m);
-  });
-  stamp([{ b: B.metal, s: [0.15, 0.25, 0.25] }], [6.85, 0.12, -22.4]);
 
-  /* ---- Zone 4 : Pilates / Body Zen ---- */
-  const MAT_C = [0x6f8a72, 0x8a7aa8, 0xc2ab8a, 0x4f6472];
-  [-0.4, 1.6, 3.6].forEach((x, i) => [-24.6, -26.2, -27.8, -29.4].forEach((z, j) => {
-    const ry = (((i * 3 + j) * 0.37) % 0.12) - 0.06;
-    stamp([{ b: B.color, p: [0, 0.006, 0], s: [1.83, 0.012, 0.61], color: MAT_C[(i + j) % 4] }], [x, 0, z], ry);
-    if ((i + j) % 3 === 0) stamp([{ b: B.rubberCyl, p: [0, 0.075, 0], r: [PI / 2, 0, 0], s: [0.15, 0.6, 0.15], color: 0x2a2f3a }], [x + 1.15, 0, z], ry);
-    if ((i + j) % 3 === 1) stamp([{ b: B.color, p: [0, 0.06, 0], s: [0.23, 0.12, 0.15], color: 0xb89eda }, { b: B.color, p: [0.3, 0.06, 0], s: [0.23, 0.12, 0.15], color: 0xb89eda }], [x - 0.6, 0.012, z], ry);
-  }));
-  plant(-6.1, 0, -24.0, 1.5); plant(-6.1, 0, -30.0, 1.4); plant(6.2, 0, -30.4, 1.2);
-  // Miroir (vrai reflet)
-  const mirror = new Reflector(new THREE.PlaneGeometry(5.0, 2.3), {
-    textureWidth: isMobile ? 512 : 1024 * dpr, textureHeight: isMobile ? 256 : 420 * dpr, color: 0x8a8f94, clipBias: 0.003,
-  });
-  mirror.position.set(HX - 0.04, 1.3, -27.35); mirror.rotation.y = -PI / 2; room.add(mirror);
-  stamp([{ b: B.metal, s: [0.04, 2.38, 5.1] }], [HX - 0.02, 1.3, -27.35]);
-
-  /* ---- Zone 5 : Coachs ---- */
-  // Banc
-  stamp([{ b: B.color, p: [0, 0.45, 0], s: [1.6, 0.08, 0.4], color: 0x141416 }, { b: B.metal, p: [-0.65, 0.22, 0], s: [0.06, 0.44, 0.34] }, { b: B.metal, p: [0.65, 0.22, 0], s: [0.06, 0.44, 0.34] }], [-6.2, 0, -37.6], PI / 2);
-  // Rack haltères (mur droit)
-  stamp([
-    { b: B.metal, p: [0, 0.45, 0], s: [0.06, 0.9, 5.4] }, { b: B.metal, p: [-0.25, 0.35, 0], s: [0.06, 0.7, 5.4] },
-    { b: B.metal, p: [0, 0.45, -2.6], s: [0.6, 0.9, 0.06] }, { b: B.metal, p: [0, 0.45, 2.6], s: [0.6, 0.9, 0.06] },
-  ], [6.35, 0, -35.3]);
-  for (let tier = 0; tier < 2; tier++) for (let i = 0; i < 11; i++) {
-    const w = 0.7 + i * 0.04, x = tier ? 6.42 : 6.12, y = tier ? 0.98 : 0.78, z = -33.0 - i * 0.46;
-    stamp([
-      { b: B.steel, r: [PI / 2, 0, 0], s: [0.032, 0.17, 0.032] },
-      { b: B.hex, p: [0, 0, 0.1 * w], r: [PI / 2, 0, 0], s: [0.13 * w, 0.075 * w, 0.13 * w] },
-      { b: B.hex, p: [0, 0, -0.1 * w], r: [PI / 2, 0, 0], s: [0.13 * w, 0.075 * w, 0.13 * w] },
-    ], [x, y, z], PI / 2);
-  }
-  shadow(6.3, -35.3, 1.2, 5.8);
-
-  /* ---- Zone 6 : Planning (écran) ---- */
+  /* ---- Planning : écran sur le mur du fond, à gauche du rideau ---- */
   const screenTex = TX.scheduleScreen();
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.9125), new THREE.MeshBasicMaterial({ map: screenTex, color: new THREE.Color(0, 0, 0), fog: false }));
-  screen.position.set(HX - 0.08, 2.0, -40.7); screen.rotation.y = -PI / 2; room.add(screen);
-  stamp([{ b: B.metal, s: [0.08, 2.02, 3.52] }], [HX - 0.04, 2.0, -40.7]);
-  const screenGlow = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 3.2), new THREE.MeshBasicMaterial({ map: TX.radial('rgba(90,130,255,.5)', 'rgba(90,130,255,0)'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }));
-  screenGlow.position.set(HX - 0.1, 2.0, -40.7); screenGlow.rotation.y = -PI / 2; room.add(screenGlow);
-  // Bancs + cibles wall ball
-  [-41.0, -43.0].forEach((z) => stamp([{ b: B.color, p: [0, 0.45, 0], s: [1.25, 0.09, 0.32], color: 0x141416 }, { b: B.metal, p: [-0.5, 0.22, 0], s: [0.06, 0.44, 0.28] }, { b: B.metal, p: [0.5, 0.22, 0], s: [0.06, 0.44, 0.28] }], [-4.6, 0, z], 0.1));
-  [-44.6, -47.0].forEach((z) => stamp([{ b: B.torus, r: [0, PI / 2, 0], s: [0.32, 0.32, 0.4], color: 0xe9e6df }, { b: B.torus, r: [0, PI / 2, 0], s: [0.17, 0.17, 0.4], color: 0xd42a2a }], [-HX + 0.06, 3.05, z]));
-  [[5.4, -46.6], [-5.6, -45.6]].forEach(([x, z], k) => {
-    [0, 0.61].forEach((y, i) => stamp([{ b: B.plyo, p: [0, 0.3, 0] }], [x, y, z], k + i * 0.2));
-    shadow(x, z, 1.1, 0.9);
-  });
-  rigFrame(-6.6, -5.35, -47.6); rigFrame(-6.6, -5.35, -49.2);
-  stamp([{ b: B.metal, p: [-5.35, 2.78, 0], s: [0.075, 0.075, 1.6] }, { b: B.metal, p: [-6.6, 2.78, 0], s: [0.075, 0.075, 1.6] }, { b: B.steel, p: [-5.35, 2.62, 0], r: [PI / 2, 0, 0], s: [0.035, 1.6, 0.035] }], [0, 0, -48.4]);
+  const screenX = HX - (W - DOOR_W) / 4;
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 1.097), new THREE.MeshBasicMaterial({ map: screenTex, color: new THREE.Color(0, 0, 0), fog: false }));
+  screen.position.set(screenX, 1.62, -L + 0.05); room.add(screen);
+  stamp([{ b: B.metal, s: [2.05, 1.17, 0.05] }], [screenX, 1.62, -L + 0.02]);
+  const screenGlow = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.1), new THREE.MeshBasicMaterial({ map: TX.radial('rgba(90,130,255,.5)', 'rgba(90,130,255,0)'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }));
+  screenGlow.position.set(screenX, 1.62, -L + 0.01); room.add(screenGlow);
 
   /* ---------- Cadres photos ---------- */
   const glowTex = TX.radial('rgba(255,236,210,.55)', 'rgba(255,236,210,0)');
@@ -597,13 +485,14 @@ export function createWorld(canvas, { onProgress } = {}) {
     frames.push({ g, mat, stop, base: g.position.clone(), rotY });
     return g;
   }
-  frame(P.salle, 1.6, 2.13, [-HX + 0.06, 1.95, -6.5], PI / 2, 1);
-  frame(P.club, 2.15, 1.93, [-HX + 0.06, 2.0, -9.3], PI / 2, 1);
-  frame(P.cross, 1.95, 1.3, [2.9, 1.75, -16.3], -0.62, 2, { totem: true });
-  frame(P.wod, 2.1, 1.4, [-HX + 0.06, 2.0, -23.0], PI / 2, 3, { glow: 0xff5a5a });
-  frame(P.zen, 2.1, 1.4, [HX - 0.06, 2.0, -23.35], -PI / 2, 4, { glow: 0xffb070 });
-  frame(P.quentin, 1.75, 1.75, [-HX + 0.06, 2.05, -33.0], PI / 2, 5, { glow: 0x7c9bff });
-  frame(P.marion, 1.75, 1.75, [-HX + 0.06, 2.05, -35.4], PI / 2, 5, { glow: 0x7c9bff });
+  // (les murs du modèle : face intérieure à x = ±4.0, piliers à x = -3.83 de z 0 à -2.67 et de -5.33 à -8)
+  frame(P.salle, 0.95, 1.27, [-3.77, 1.62, -0.85], PI / 2, 1);
+  frame(P.club, 1.1, 0.99, [-3.77, 1.6, -2.05], PI / 2, 1);
+  frame(P.cross, 1.6, 1.07, [HX - 0.06, 1.65, -1.15], -PI / 2, 2);
+  frame(P.wod, 1.6, 1.07, [-3.77, 1.85, -6.65], PI / 2, 3, { glow: 0xff5a5a });
+  frame(P.zen, 1.35, 0.9, [HX - 0.06, 2.12, -9.85], -PI / 2, 4, { glow: 0xffb070 });
+  frame(P.quentin, 1.05, 1.05, [-HX + 0.06, 1.85, -11.3], PI / 2, 5, { glow: 0x7c9bff });
+  frame(P.marion, 1.05, 1.05, [-HX + 0.06, 1.85, -12.55], PI / 2, 5, { glow: 0x7c9bff });
 
   /* ---------- Poussière en suspension ---------- */
   const dust = (() => {
@@ -656,7 +545,7 @@ export function createWorld(canvas, { onProgress } = {}) {
     }
     g.position.set(x, 0, z); g.scale.setScalar(s); outside.add(g);
   }
-  pine(-9.5, -57.5, 1.0, 0.25); pine(10.5, -58.5, 1.15, -0.3); pine(-15, -64, 1.3, 0.15);
+  pine(-9.5, -L - 7.5, 1.0, 0.25); pine(10.5, -L - 8.5, 1.15, -0.3); pine(-15, -L - 14, 1.3, 0.15);
   // Reliefs : cap Sicié + îles des Embiez
   function ridge(pts, z, color) {
     const sh = new THREE.Shape(); sh.moveTo(pts[0][0], -20);
@@ -807,5 +696,5 @@ export function createWorld(canvas, { onProgress } = {}) {
   // premier rendu (compile les shaders pendant le loader)
   renderer.compile(scene, camera);
 
-  return { update, resize, state, ready, setQuality, redrawScreen: () => screenTex.redraw(), stops: STOPS };
+  return { update, resize, state, ready, setQuality, redrawScreen: () => screenTex.redraw(), stops: STOPS, room: { L, HX } };
 }

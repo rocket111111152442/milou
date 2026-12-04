@@ -172,7 +172,8 @@ function updateUI(cam) {
   document.body.classList.toggle('is-inside', s > 0.5 && s < 6.6);
   document.body.classList.toggle('show-marquee', Math.abs(s - 3) < 0.3);
   if (cam && mmCam) {
-    const x = 20 + (-cam.z / 50) * 500, y = 80 + (cam.x / 7) * 70;
+    const { L, HX } = world.room;
+    const x = 20 + (-cam.z / L) * 500, y = 80 + (cam.x / HX) * 70;
     mmCam.setAttribute('transform', `translate(${Math.min(530, Math.max(10, x)).toFixed(1)} ${y.toFixed(1)}) rotate(${(cam.dir * 180 / Math.PI - 90).toFixed(1)})`);
   }
 }
