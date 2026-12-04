@@ -27,7 +27,10 @@ body.is-loading { overflow: hidden; }
 a { color: inherit; text-decoration: none; }
 img { display: block; max-width: 100%; }
 em { font-family: var(--serif); font-style: italic; font-weight: 400; }
-::selection { background: var(--blue); color: #fff; }
+::selection { background: rgba(59, 109, 255, .38); color: #fff; }
+/* pas de surlignage bleu ni de glisser-déposer sur le logo, la navigation, les images et la 3D */
+img, canvas, .nav, .loader, .hud, .minimap, .rail, .scroll-hint, .cursor { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+img::selection, .nav ::selection { background: transparent; }
 
 #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
 #scrollSpace { position: relative; z-index: -1; }

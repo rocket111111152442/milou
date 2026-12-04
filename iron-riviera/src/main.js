@@ -189,6 +189,10 @@ addEventListener('pointermove', (e) => {
   cpos.x = e.clientX; cpos.y = e.clientY;
   if (finePointer) cursor.classList.add('is-visible');
 }, { passive: true });
+// la souris quitte la fenêtre (ou l'onglet perd le focus) : on cache le curseur au lieu de le laisser figé au bord
+const hideCursor = () => cursor.classList.remove('is-visible');
+document.documentElement.addEventListener('mouseleave', hideCursor);
+addEventListener('blur', hideCursor);
 
 if (finePointer) {
   $$('a, button, .tilt, .disc__item').forEach((el) => {
