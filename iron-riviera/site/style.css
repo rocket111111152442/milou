@@ -328,7 +328,7 @@ body.no-webgl { background: linear-gradient(rgba(7,7,8,.7), rgba(7,7,8,.85)), ur
 .foot small a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
 /* Bandeau : ce site est un concept non officiel */
-.unofficial { position: fixed; z-index: 120; top: 0; left: 0; right: 0; height: 26px; display: flex; align-items: center; justify-content: center;
+.unofficial { position: fixed; z-index: 120; top: 0; left: 0; right: 0; height: 26px; display: block; line-height: 26px;
   padding: 0 12px; font: 500 11px/1.2 Inter, system-ui, sans-serif; letter-spacing: .02em; color: #111; background: #f5c518;
   text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .unofficial b { font-weight: 800; margin: 0 .25em; }
