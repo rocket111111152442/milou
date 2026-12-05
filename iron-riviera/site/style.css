@@ -334,3 +334,10 @@ body.no-webgl { background: linear-gradient(rgba(7,7,8,.7), rgba(7,7,8,.85)), ur
 .unofficial b { font-weight: 800; margin: 0 .25em; }
 .nav { top: 26px; }
 @media (max-width: 700px) { .unofficial { font-size: 10.5px; } .unofficial .u-long { display: none; } }
+
+.foot__credit { display: inline-flex; gap: .35em; align-items: baseline; margin-top: .7em; padding: .45em .9em; border: 1px solid rgba(255,255,255,.18);
+  border-radius: 999px; color: var(--bone); text-decoration: none; font-size: .92em; transition: background .3s, border-color .3s; }
+.foot__credit b { font-weight: 700; }
+.foot__credit:hover { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.4); }
+.foot > small { margin-top: .7em; }
+[hidden] { display: none !important; }

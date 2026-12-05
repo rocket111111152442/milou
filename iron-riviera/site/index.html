@@ -49,7 +49,7 @@
       <a href="#s7" data-go="7"><em>05</em>Formules</a>
       <a href="#s8" data-go="8"><em>06</em>Contact</a>
     </nav>
-    <a class="btn btn--pill magnetic nav__cta" href="tel:+33770470591" data-cursor="Appeler"><span>Réserver un essai</span></a>
+    <a class="btn btn--pill magnetic nav__cta" href="tel:+33770470591" data-cursor="Appeler" data-book><span>Réserver un essai</span></a>
     <button class="nav__burger" id="burger" aria-label="Menu" aria-expanded="false"><i></i><i></i></button>
   </header>
 
@@ -89,7 +89,7 @@
       </h1>
       <p class="lead" data-a>Ta nouvelle salle de remise en forme. Des cours encadrés en <em>petit groupe</em>, une ambiance conviviale et des coachs présents à chaque séance.</p>
       <div class="actions" data-a>
-        <a class="btn btn--primary magnetic" href="tel:+33770470591" data-cursor="Go"><span>Réserver un essai</span><i class="btn__arrow">→</i></a>
+        <a class="btn btn--primary magnetic" href="tel:+33770470591" data-cursor="Go" data-book><span>Réserver un essai</span><i class="btn__arrow">→</i></a>
         <a class="btn btn--ghost magnetic" href="#s1" data-go="1"><span>Visiter la salle</span></a>
       </div>
     </section>
@@ -173,14 +173,14 @@
           <h3>Séance à l'unité</h3>
           <div class="price__amount"><b data-count="20">0</b><span>€</span></div>
           <p>Idéal pour venir ponctuellement.</p>
-          <a class="btn btn--ghost btn--sm" href="tel:+33770470591"><span>Réserver</span></a>
+          <a class="btn btn--ghost btn--sm" href="tel:+33770470591" data-book><span>Réserver</span></a>
         </article>
         <article class="price price--featured tilt">
           <span class="price__tag">Populaire</span>
           <h3>Carte 10 cours</h3>
           <div class="price__amount"><b data-count="150">0</b><span>€</span></div>
           <p>10 séances à utiliser sur les cours éligibles. Soit <strong>15 € la séance.</strong></p>
-          <a class="btn btn--primary btn--sm" href="tel:+33770470591"><span>Je la veux</span></a>
+          <a class="btn btn--primary btn--sm" href="tel:+33770470591" data-book><span>Je la veux</span></a>
         </article>
         <article class="price tilt">
           <span class="price__tag">Régulier</span>
@@ -203,11 +203,13 @@
         <a class="contact__row" href="tel:+33770470591"><span class="contact__k">Téléphone</span><span class="contact__v contact__v--big">07 70 47 05 91</span><i>↗</i></a>
       </div>
       <div class="actions" data-a>
-        <a class="btn btn--primary magnetic" href="tel:+33770470591"><span>Appeler le club</span><i class="btn__arrow">→</i></a>
+        <a class="btn btn--primary magnetic" href="#" data-book-only hidden><span>Réserver en ligne</span><i class="btn__arrow">→</i></a>
+        <a class="btn btn--primary magnetic" href="tel:+33770470591" data-call><span>Appeler le club</span><i class="btn__arrow">→</i></a>
         <a class="btn btn--ghost magnetic" href="https://www.instagram.com/ironrivieraclub/" target="_blank" rel="noopener"><span>Instagram</span></a>
         <a class="btn btn--ghost magnetic" href="https://share.google/y9VrfceYeaVJiODhU" target="_blank" rel="noopener"><span>Google</span></a>
       </div>
-      <footer class="foot" data-a>© <span id="year"></span> Iron Riviera Club · Six-Fours-les-Plages<br /><small>Salle 3D : « <a href="https://sketchfab.com/3d-models/86e8cc43d76c44e3925e625fdab155f3" target="_blank" rel="noopener">Modular Gym</a> » par Kristen Brown, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modifiée</small></footer>
+      <footer class="foot" data-a>© <span id="year"></span> Iron Riviera Club · Six-Fours-les-Plages
+        <a class="foot__credit" href="https://lullin-web.com" target="_blank" rel="noopener" id="credit">Site réalisé par <b>Lullin Web · Six-Fours</b> <i>↗</i></a><small>Salle 3D : « <a href="https://sketchfab.com/3d-models/86e8cc43d76c44e3925e625fdab155f3" target="_blank" rel="noopener">Modular Gym</a> » par Kristen Brown, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modifiée</small></footer>
     </section>
   </main>
 

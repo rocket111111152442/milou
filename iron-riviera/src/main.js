@@ -5,6 +5,7 @@ import { gsap } from 'gsap';
 gsap.ticker.lagSmoothing(0);
 import { createWorld, STOPS } from './world.js';
 import { DAYS, SCHEDULE, dayIndex, fmt, nextClass, humanDelta, family } from './schedule.js';
+import { BOOKING_URL, CREDIT } from './config.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -17,6 +18,16 @@ const params = new URLSearchParams(location.search);
 /*  Préparation du DOM                                                */
 /* ------------------------------------------------------------------ */
 $('#year').textContent = new Date().getFullYear();
+// Réservation : un seul lien à renseigner dans src/config.js
+if (BOOKING_URL) {
+  document.querySelectorAll('[data-book], [data-book-only]').forEach((el) => {
+    el.href = BOOKING_URL; el.target = '_blank'; el.rel = 'noopener'; el.hidden = false; el.dataset.cursor = 'Réserver';
+  });
+  const call = document.querySelector('[data-call]');
+  if (call) call.classList.replace('btn--primary', 'btn--ghost');
+}
+const credit = document.getElementById('credit');
+if (credit) { credit.href = CREDIT.url; credit.querySelector('b').textContent = CREDIT.label; }
 $('#scrollSpace').style.height = `${(N - 1) * 135 + 100}vh`;
 
 // Découpage des titres en mots animés
