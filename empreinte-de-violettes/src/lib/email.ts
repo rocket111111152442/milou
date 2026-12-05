@@ -2,24 +2,37 @@ import "server-only";
 import { euro, frDate, MODE_LABEL, ORDER_STATUS } from "./format";
 import type { Message, Order, Settings } from "./types";
 
-/** Envoi via l'API Resend (https://resend.com). Sans clé, l'envoi est simplement journalisé. */
+import nodemailer, { type Transporter } from "nodemailer";
+
+/** Envoi par SMTP (par défaut Gmail : SMTP_USER = adresse Gmail, SMTP_PASS = mot de passe d'application).
+ *  Sans identifiants, l'envoi est simplement journalisé. */
+export const smtpConfigured = () => !!(process.env.SMTP_USER && process.env.SMTP_PASS);
+
+let transport: Transporter | null = null;
+function getTransport() {
+  if (!transport) {
+    const port = Number(process.env.SMTP_PORT || 465);
+    transport = nodemailer.createTransport({
+      host: process.env.SMTP_HOST || "smtp.gmail.com",
+      port,
+      secure: port === 465,
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+    });
+  }
+  return transport;
+}
+
 export async function sendEmail({ to, subject, html, replyTo }: { to: string; subject: string; html: string; replyTo?: string }) {
-  const key = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM || "Empreinte de Violettes <onboarding@resend.dev>";
-  if (!key || !to) {
-    console.info(`[email] (non envoyé — RESEND_API_KEY absente) → ${to} : ${subject}`);
+  if (!smtpConfigured() || !to) {
+    console.info(`[email] (non envoyé — SMTP_USER / SMTP_PASS absents) → ${to} : ${subject}`);
     return false;
   }
+  const from = process.env.EMAIL_FROM || `Empreinte de Violettes <${process.env.SMTP_USER}>`;
   try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: [to], subject, html, reply_to: replyTo }),
-    });
-    if (!res.ok) console.error("[email] échec", res.status, await res.text());
-    return res.ok;
+    await getTransport().sendMail({ from, to, subject, html, replyTo });
+    return true;
   } catch (e) {
-    console.error("[email] erreur", e);
+    console.error("[email] erreur SMTP", e);
     return false;
   }
 }

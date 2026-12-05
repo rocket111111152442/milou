@@ -2,6 +2,7 @@ import { SettingsEditor } from "@/components/admin/screens/Settings";
 import { usingDefaultPassword } from "@/lib/auth";
 import { getDoc, storageInfo } from "@/lib/db";
 import { siteUrl } from "@/lib/orders";
+import { smtpConfigured } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export default async function Page() {
         stripe: !!key,
         stripeMode: key ? (key.startsWith("sk_live") || key.startsWith("rk_live") ? "live" : "test") : null,
         webhook: !!process.env.STRIPE_WEBHOOK_SECRET,
-        resend: !!process.env.RESEND_API_KEY,
+        mail: smtpConfigured(),
         blob: !!process.env.BLOB_READ_WRITE_TOKEN,
         siteUrl: siteUrl(),
         defaultPassword: usingDefaultPassword(),

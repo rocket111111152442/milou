@@ -14,7 +14,7 @@ export type Integrations = {
   stripe: boolean;
   stripeMode: "test" | "live" | null;
   webhook: boolean;
-  resend: boolean;
+  mail: boolean;
   blob: boolean;
   siteUrl: string;
   defaultPassword: boolean;
@@ -150,7 +150,7 @@ export function SettingsEditor({ initial, integrations }: { initial: Settings; i
             <Status ok={integrations.persistent} label={`Base de données : ${integrations.storage}`} help={integrations.persistent ? "Les données sont conservées." : "Ajoutez Upstash Redis (Vercel → Storage) : UPSTASH_REDIS_REST_URL / TOKEN."} />
             <Status ok={integrations.stripe} label={`Stripe ${integrations.stripeMode ? `(${integrations.stripeMode === "live" ? "production" : "test"})` : ""}`} help={integrations.stripe ? "Paiements en ligne actifs." : "STRIPE_SECRET_KEY manquante : commandes en mode démo."} />
             <Status ok={integrations.webhook} label="Webhook Stripe" help={integrations.webhook ? "Confirmations automatiques actives." : `STRIPE_WEBHOOK_SECRET manquant — endpoint : ${integrations.siteUrl}/api/stripe/webhook`} />
-            <Status ok={integrations.resend} label="E-mails (Resend)" help={integrations.resend ? "Confirmations et alertes envoyées." : "RESEND_API_KEY manquante : aucun e-mail n'est envoyé."} />
+            <Status ok={integrations.mail} label="E-mails (SMTP Gmail)" help={integrations.mail ? "Confirmations et alertes envoyées." : "SMTP_USER / SMTP_PASS manquants : aucun e-mail n'est envoyé."} />
             <Status ok={integrations.blob} label="Stockage d'images (Vercel Blob)" help={integrations.blob ? "Photos hébergées sur Vercel Blob." : "Sans BLOB_READ_WRITE_TOKEN, les photos sont stockées compressées dans la base."} />
             <Status ok={!integrations.defaultPassword} label="Mot de passe personnalisé" help={integrations.defaultPassword ? "Définissez ADMIN_PASSWORD et AUTH_SECRET." : "Accès protégé."} />
           </div>

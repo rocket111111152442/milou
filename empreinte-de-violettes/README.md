@@ -50,7 +50,7 @@ Test : carte `4242 4242 4242 4242`, date future, CVC quelconque.
 
 ## 4. E-mails (Resend)
 
-Créer un compte sur resend.com, vérifier le domaine, puis renseigner `RESEND_API_KEY` et `EMAIL_FROM`. E-mails envoyés : confirmation client, alerte nouvelle commande à la boutique, changement de statut (prête, en livraison, livrée, annulée, remboursée), nouveaux messages / demandes de devis. L'adresse qui reçoit les alertes se règle dans *Admin → Paramètres*.
+Envoi par SMTP (Gmail par défaut) : activer la validation en 2 étapes sur le compte Gmail, créer un mot de passe d'application, puis renseigner `SMTP_USER` (adresse Gmail) et `SMTP_PASS` (mot de passe d'application). `SMTP_HOST` / `SMTP_PORT` permettent un autre fournisseur. Limite Gmail : environ 500 e-mails par jour. E-mails envoyés : confirmation client, alerte nouvelle commande à la boutique, changement de statut (prête, en livraison, livrée, annulée, remboursée), nouveaux messages / demandes de devis. L'adresse qui reçoit les alertes se règle dans *Admin → Paramètres*.
 
 ## 5. Photos
 
