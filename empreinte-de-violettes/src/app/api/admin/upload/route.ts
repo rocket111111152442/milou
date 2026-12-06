@@ -10,7 +10,7 @@ const TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png",
 
 /**
  * Téléversement d'image (déjà compressée côté navigateur) :
- * Vercel Blob si BLOB_READ_WRITE_TOKEN, sinon dossier public/uploads (serveur classique),
+ * Vercel Blob si BLOB_READ_WRITE_TOKEN ou BLOB_STORE_ID (auth OIDC), sinon dossier public/uploads (serveur classique),
  * sinon renvoi d'une data-URL stockée avec le contenu.
  */
 export async function POST(req: Request) {
@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   if (file.size > 8 * 1024 * 1024) return NextResponse.json({ error: "Image trop lourde (8 Mo max)" }, { status: 400 });
   const name = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
+  if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) {
     const { put } = await import("@vercel/blob");
     const blob = await put(`empreinte/${name}`, file, { access: "public", contentType: file.type });
     return NextResponse.json({ url: blob.url });

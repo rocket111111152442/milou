@@ -19,7 +19,7 @@ export default async function Page() {
         stripeMode: key ? (key.startsWith("sk_live") || key.startsWith("rk_live") ? "live" : "test") : null,
         webhook: !!process.env.STRIPE_WEBHOOK_SECRET,
         mail: smtpConfigured(),
-        blob: !!process.env.BLOB_READ_WRITE_TOKEN,
+        blob: !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID),
         siteUrl: siteUrl(),
         defaultPassword: usingDefaultPassword(),
       }}

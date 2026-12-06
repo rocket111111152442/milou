@@ -151,7 +151,7 @@ export function SettingsEditor({ initial, integrations }: { initial: Settings; i
             <Status ok={integrations.stripe} label={`Stripe ${integrations.stripeMode ? `(${integrations.stripeMode === "live" ? "production" : "test"})` : ""}`} help={integrations.stripe ? "Paiements en ligne actifs." : "STRIPE_SECRET_KEY manquante : commandes en mode démo."} />
             <Status ok={integrations.webhook} label="Webhook Stripe" help={integrations.webhook ? "Confirmations automatiques actives." : `STRIPE_WEBHOOK_SECRET manquant — endpoint : ${integrations.siteUrl}/api/stripe/webhook`} />
             <Status ok={integrations.mail} label="E-mails (SMTP Gmail)" help={integrations.mail ? "Confirmations et alertes envoyées." : "SMTP_USER / SMTP_PASS manquants : aucun e-mail n'est envoyé."} />
-            <Status ok={integrations.blob} label="Stockage d'images (Vercel Blob)" help={integrations.blob ? "Photos hébergées sur Vercel Blob." : "Sans BLOB_READ_WRITE_TOKEN, les photos sont stockées compressées dans la base."} />
+            <Status ok={integrations.blob} label="Stockage d'images (Vercel Blob)" help={integrations.blob ? "Photos hébergées sur Vercel Blob." : "Sans Vercel Blob (BLOB_STORE_ID), les photos sont stockées compressées dans la base."} />
             <Status ok={!integrations.defaultPassword} label="Mot de passe personnalisé" help={integrations.defaultPassword ? "Définissez ADMIN_PASSWORD et AUTH_SECRET." : "Accès protégé."} />
           </div>
         </Card>
