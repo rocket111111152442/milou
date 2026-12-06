@@ -34,9 +34,13 @@ class RedisDriver implements Driver {
     return `${PREFIX}:${key}`;
   }
   async hgetall(key: string) {
-    const raw = (await this.r.hgetall<Record<string, string>>(this.k(key))) || {};
+    // Sans désérialisation automatique, Upstash renvoie une liste plate [champ, valeur, champ, valeur…].
+    const raw = (await this.r.hgetall(this.k(key))) as unknown;
+    const pairs: [string, unknown][] = [];
+    if (Array.isArray(raw)) for (let i = 0; i + 1 < raw.length; i += 2) pairs.push([String(raw[i]), raw[i + 1]]);
+    else if (raw && typeof raw === "object") pairs.push(...Object.entries(raw as Record<string, unknown>));
     const out: Record<string, unknown> = {};
-    for (const [f, v] of Object.entries(raw)) out[f] = typeof v === "string" ? JSON.parse(v) : v;
+    for (const [f, v] of pairs) out[f] = typeof v === "string" ? JSON.parse(v) : v;
     return out;
   }
   async hget(key: string, field: string) {
