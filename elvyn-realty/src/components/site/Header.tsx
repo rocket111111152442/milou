@@ -23,6 +23,7 @@ export function Header({ lang }: { lang: Lang }) {
     { href: href(lang, "rent"), label: t.nav.rent },
     { href: href(lang, "sell"), label: t.nav.sell },
     { href: href(lang, "services"), label: t.nav.services },
+    { href: href(lang, "calculator"), label: t.nav.calculator },
     { href: href(lang, "about"), label: t.nav.about },
     { href: href(lang, "contact"), label: t.nav.contact },
   ];

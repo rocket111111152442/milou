@@ -13,6 +13,7 @@ const es = {
     about: "Nosotros",
     team: "Equipo",
     contact: "Contacto",
+    calculator: "Calculadora",
     menu: "Menú",
     close: "Cerrar",
     skip: "Saltar al contenido",

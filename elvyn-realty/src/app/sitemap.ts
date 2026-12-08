@@ -9,7 +9,7 @@ export const revalidate = 3600;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!indexable()) return []; // previews and demo data are never submitted
   const abs = (p: string) => `${env.siteUrl}${p}`;
-  const pages: RouteKey[] = ["home", "catalog", "sale", "rent", "about", "team", "services", "sell", "contact", "privacy"];
+  const pages: RouteKey[] = ["home", "catalog", "sale", "rent", "about", "team", "services", "sell", "contact", "privacy", "calculator"];
   const entries: MetadataRoute.Sitemap = pages.map((r) => ({
     url: abs(href("es", r)),
     changeFrequency: r === "catalog" || r === "sale" || r === "rent" ? "daily" : "monthly",

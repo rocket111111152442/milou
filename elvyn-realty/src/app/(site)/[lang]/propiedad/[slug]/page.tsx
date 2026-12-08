@@ -19,6 +19,7 @@ import { ChatPageContextSetter } from "@/components/site/chat/PageContext";
 import { ListingCard } from "@/components/site/ListingCard";
 import { MobileActionBar } from "@/components/site/listing/MobileActionBar";
 import { JsonLd } from "@/components/site/JsonLd";
+import { LoanCalculator } from "@/components/site/LoanCalculator";
 import { IconArea, IconBath, IconBed, IconCalendar, IconCar, IconCheck, IconMail, IconPhone, IconPin, IconWhatsApp } from "@/components/site/Icons";
 
 type Props = { params: Promise<{ lang: string; slug: string }> };
@@ -246,6 +247,12 @@ export default async function ListingPage({ params }: Props) {
                 <p className="mt-2 text-sm text-ink-muted">{t.listing.locationHidden}</p>
               )}
             </section>
+
+            {d.usd.sale ? (
+              <div className="mt-12">
+                <LoanCalculator lang={lang} initialPrice={d.usd.sale} compact />
+              </div>
+            ) : null}
 
             <div className="mt-12">
               <ListingRequest lang={lang} property={{ slug: d.slug, ref: d.ref, title: d.title }} formEnabled={crmStorageConfigured()} />

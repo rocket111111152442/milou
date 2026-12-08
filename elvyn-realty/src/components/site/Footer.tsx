@@ -55,6 +55,7 @@ export function Footer({ lang }: { lang: Lang }) {
             <li><Link className="link-underline hover:text-white" href={href(lang, "about")}>{t.nav.about}</Link></li>
             <li><Link className="link-underline hover:text-white" href={href(lang, "team")}>{t.nav.team}</Link></li>
             <li><Link className="link-underline hover:text-white" href={href(lang, "services")}>{t.nav.services}</Link></li>
+            <li><Link className="link-underline hover:text-white" href={href(lang, "calculator")}>{t.nav.calculator}</Link></li>
             <li><Link className="link-underline hover:text-white" href={href(lang, "contact")}>{t.nav.contact}</Link></li>
           </ul>
         </nav>

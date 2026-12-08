@@ -15,6 +15,7 @@ const en: Dict = {
     about: "About",
     team: "Team",
     contact: "Contact",
+    calculator: "Calculator",
     menu: "Menu",
     close: "Close",
     skip: "Skip to content",

@@ -20,6 +20,7 @@ export const ROUTES = {
   sell: { es: "vender-tu-propiedad", en: "sell-your-property" },
   contact: { es: "contacto", en: "contact" },
   privacy: { es: "privacidad", en: "privacy" },
+  calculator: { es: "calculadora", en: "mortgage-calculator" },
 } as const;
 export type RouteKey = keyof typeof ROUTES;
 
