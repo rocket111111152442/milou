@@ -30,6 +30,19 @@ export function criteriaFrom(p: Profile) {
     guests: p.guests ?? null,
     dates: p.dates ?? null,
     multipleUnits: p.multiple_units ?? null,
+    deliveryStage: p.delivery_stage ?? null,
+    bathrooms: p.bathrooms ?? null,
+    parking: p.parking ?? null,
+    locationPref: p.location_pref ?? null,
+    floorPref: p.floor_pref ?? null,
+    propertySize: p.property_size ?? null,
+    residential: p.residential ?? null,
+    setting: p.setting ?? null,
+    seaView: p.sea_view ?? null,
+    pool: p.pool ?? null,
+    financingType: p.financing_type ?? null,
+    contactTime: p.contact_time ?? null,
+    contactChannel: p.contact_channel ?? null,
   };
 }
 
@@ -37,6 +50,7 @@ function profileLead(state: ChatSessionState) {
   const p = state.profile;
   const details = [
     p.property_size ? `Tamaño: ${p.property_size}` : null,
+    p.contact_channel || p.contact_time ? `Contactar: ${[p.contact_channel, p.contact_time ? `en la ${p.contact_time.toLowerCase()}` : null].filter(Boolean).join(", ")}` : null,
     p.usage ? `Uso: ${p.usage}` : null,
     p.must_haves?.length ? `Requisitos: ${p.must_haves.join(", ")}` : null,
   ].filter(Boolean);

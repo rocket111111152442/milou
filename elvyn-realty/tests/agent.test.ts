@@ -57,7 +57,7 @@ describe("conversational search", () => {
       return reply([text("Sure.")]);
     }]);
     const r = await runTurn(await state(), "Cheaper please", "en", { type: "other" }, m2.fn);
-    expect(r.text).toBe("Sure.");
+    expect(r.text).toMatch(/^Sure\./);
     const after = await loadTranscript(sessionId);
     expect(after.slice(0, before.length)).toEqual(before);
   });
@@ -206,7 +206,7 @@ describe("hand-off, visits and safety", () => {
     );
     const m = scripted(steps);
     const r = await runTurn(await state(), "busca", "es", { type: "other" }, m.fn);
-    expect(r.text).toBe("Resumen final");
+    expect(r.text).toMatch(/^Resumen final/);
     expect(m.calls).toHaveLength(6);
   });
 
@@ -271,44 +271,143 @@ describe("visitor language and forced search", () => {
   });
 });
 
-describe("funnel: budget question", () => {
-  it("adds the budget question once the type is known and no budget was given", async () => {
-    const { ensureBudgetQuestion } = await import("@/lib/ai/tools");
-    const ctx = (profile = {}) => ({ lang: "es" as const, replyLang: "es" as const, pageSlug: null, profile, seenSlugs: new Set<string>(), handoff: null, cards: [], executed: new Map() });
-    const r = ensureBudgetQuestion("Tengo estas casas en Cabrera.", ctx(), "Busco una casa de 4 habitaciones en Cabrera", "");
-    expect(r).toMatch(/¿cuál es tu presupuesto máximo\?/);
-    // not when the budget is known, was just given, already asked, or asked in the previous reply
-    expect(ensureBudgetQuestion("Ok.", ctx({ budget_max: 200000 }), "casa en Cabrera", "")).toBe("Ok.");
-    expect(ensureBudgetQuestion("Ok.", ctx(), "casa en Cabrera hasta 200.000 dólares", "")).toBe("Ok.");
-    expect(ensureBudgetQuestion("¿Cuál es tu presupuesto?", ctx(), "casa en Cabrera", "")).toBe("¿Cuál es tu presupuesto?");
-    expect(ensureBudgetQuestion("Ok.", ctx(), "casa en Cabrera", "Para encontrar tu propiedad ideal, ¿cuál es tu presupuesto máximo?")).toBe("Ok.");
-    // mentioning the budget in passing is not asking for it
-    expect(ensureBudgetQuestion("Puedo filtrar por piscina, vista o presupuesto.", ctx(), "casa de 4 habitaciones en Cabrera", "")).toMatch(/¿cuál es tu presupuesto máximo\?/);
-    expect(ensureBudgetQuestion("¿Quieres que te muestre solo las opciones de presupuesto más bajo?", ctx(), "casa de 4 habitaciones en Cabrera", "")).toMatch(/¿cuál es tu presupuesto máximo\?/);
-    expect(ensureBudgetQuestion("Ok.", ctx(), "que tenga piscina", "¿Quieres ver opciones de presupuesto más bajo?")).toBe("Ok."); // type unknown in this message and profile
-    // not before the type is known
-    expect(ensureBudgetQuestion("Hola.", ctx(), "Hola", "")).toBe("Hola.");
-    // not before the type-specific details (step 2) were given or asked
-    expect(ensureBudgetQuestion("¿Cuántas habitaciones buscas y te gustaría con piscina?", ctx(), "Busco una villa en Cabrera", "")).toBe("¿Cuántas habitaciones buscas y te gustaría con piscina?");
-    expect(ensureBudgetQuestion("Perfecto.", ctx({ property_types: ["villa"] }), "Con piscina", "¿Cuántas habitaciones buscas y te gustaría con piscina?")).toMatch(/¿cuál es tu presupuesto máximo\?/);
+describe("Elvyn's guided questionnaire", () => {
+  it("asks one question at a time in Elvyn's order, specific to each property type", async () => {
+    const { sequence, question } = await import("@/lib/ai/funnel");
+    expect(sequence({})).toEqual(["intent"]);
+    expect(sequence({ intent: "buy", property_types: ["apartment"] })).toEqual([
+      "intent", "full_name", "whatsapp", "email", "property_type",
+      "stage", "city", "bedrooms", "bathrooms", "parking", "location_pref", "floor",
+      "budget", "payment", "show", "next_action", "contact_time", "contact_channel", "done",
+    ]);
+    expect(sequence({ intent: "buy", property_types: ["land"], payment_method: "Financiamiento" })).toEqual([
+      "intent", "full_name", "whatsapp", "email", "property_type",
+      "city", "land_size", "sea_view", "setting", "residential",
+      "budget", "payment", "financing_type", "show", "next_action", "contact_time", "contact_channel", "done",
+    ]);
+    expect(sequence({ intent: "buy", property_types: ["villa"] })).toContain("pool");
+    expect(sequence({ intent: "buy", property_types: ["villa"] })).not.toContain("floor");
+    // formal "usted", with buttons
+    const q = question("budget", { intent: "buy", property_types: ["apartment"] }, "es");
+    expect(q.options).toEqual(["US$50,000 – 100,000", "US$100,000 – 170,000", "Más de US$170,000"]);
+    expect(question("stage", { property_types: ["apartment"] }, "es").text).toBe("¿Lo desea listo para entregar, en construcción o en plano?");
+    expect(question("stage", { property_types: ["villa"] }, "es").text).toBe("¿La desea lista para entregar, en construcción o en plano?");
+    expect(question("contact_time", {}, "es").options).toEqual(["En la mañana", "En la tarde"]);
+    expect(question("contact_channel", {}, "es").options).toEqual(["WhatsApp", "Llamada telefónica", "Correo electrónico"]);
   });
 
-  it("holds listings back until the budget step (Elvyn's method)", async () => {
+  it("reads plain answers and leaves free text to the AI", async () => {
+    const { parseAnswer, nameFrom } = await import("@/lib/ai/funnel");
+    const apt = { intent: "buy" as const, property_types: ["apartment"], bedrooms: 3 };
+    expect(parseAnswer("intent", "Comprar", {}, "es")).toEqual({ set: { intent: "buy" } });
+    expect(nameFrom("Me llamo ana pérez")).toBe("Ana Pérez");
+    expect(nameFrom("Quiero una villa")).toBeNull();
+    expect(parseAnswer("whatsapp", "mi número es +1 809 555 0199", {}, "es")).toEqual({ set: { whatsapp: "+1 809 555 0199" } });
+    expect(parseAnswer("email", "Prefiero no indicarlo", {}, "es")).toEqual({ set: {}, skip: true });
+    expect(parseAnswer("email", "ana@example.com", {}, "es")).toEqual({ set: { email: "ana@example.com" } });
+    expect(parseAnswer("bathrooms", "Uno por habitación", apt, "es")).toEqual({ set: { bathrooms: 3 } });
+    expect(parseAnswer("parking", "2 o más", apt, "es")).toEqual({ set: { parking: 2 } });
+    expect(parseAnswer("budget", "US$100,000 – 170,000", apt, "es")).toEqual({ set: { budget_min: 100000, budget_max: 170000, currency: "USD" } });
+    expect(parseAnswer("budget", "hasta 120 mil dólares", apt, "es")).toEqual({ set: { budget_max: 120000, currency: "USD" } });
+    expect(parseAnswer("city", "Río San Juan", apt, "es")).toEqual({ set: { zones: ["Río San Juan"] } });
+    expect(parseAnswer("land_size", "1,000 m2", { property_types: ["land"] }, "es")?.set.property_size).toMatch(/^1.000 m²$/);
+    // several details at once, or a question: the AI handles it
+    expect(parseAnswer("property_type", "Un apartamento en Cabrera de 2 habitaciones con piscina", {}, "es")).toBeNull();
+    expect(parseAnswer("city", "¿Tienen algo en Sosúa?", apt, "es")).toBeNull();
+  });
+
+  it("holds listings back until the questionnaire reaches them", async () => {
     const { listingsAllowed, executeTool: exec } = await import("@/lib/ai/tools");
     const ctx = (profile = {}, extra = {}) => ({ lang: "es" as const, pageSlug: null, profile, seenSlugs: new Set<string>(), handoff: null, cards: [], executed: new Map(), ...extra });
-    expect(listingsAllowed(ctx(), "Busco una villa en Cabrera", "")).toBe(false);
-    expect(listingsAllowed(ctx(), "Hasta 400 mil dólares", "")).toBe(true);
-    expect(listingsAllowed(ctx({ budget_max: 300000 }), "con piscina", "")).toBe(true);
-    expect(listingsAllowed(ctx(), "Muéstrame lo que tienes", "")).toBe(true);
-    expect(listingsAllowed(ctx(), "prefiero no decirlo", "Para encontrar tu propiedad ideal, ¿cuál es tu presupuesto máximo?")).toBe(true);
-    expect(listingsAllowed(ctx({}, { pageSlug: "x" }), "¿tiene piscina?", "")).toBe(true);
+    expect(listingsAllowed(ctx(), "Busco una villa en Cabrera")).toBe(false);
+    expect(listingsAllowed(ctx({ intent: "buy", full_name: "Ana", whatsapp: "+18095550199", property_types: ["villa"] }), "con piscina")).toBe(false);
+    expect(listingsAllowed(ctx(), "Muéstrame lo que tienes")).toBe(true);
+    expect(listingsAllowed(ctx({}, { pageSlug: "x" }), "¿tiene piscina?")).toBe(true);
+    expect(listingsAllowed(ctx({ funnel: { shown: true } }), "otra opción")).toBe(true);
     const held = ctx({}, { listingsAllowed: false }) as any;
     const r = await exec("search_properties", { operation: "sale", property_types: ["villa"], location: "Cabrera", budget_min: null, budget_max: null, currency: "USD", bedrooms_min: null, bathrooms_min: null, condition: "any", keywords: null, sort: "recent", limit: 3 }, held);
     const out = JSON.parse(r.content);
-    expect(out.status).toBe("held_until_budget");
+    expect(out.status).toBe("held_until_questionnaire_done");
     expect(out.listings).toBeUndefined();
     expect(held.searchHeld).toBe(true);
-    expect(held.lastSearch).toBeUndefined();
+  });
+
+  it("runs a whole apartment questionnaire with buttons, without calling the AI, and saves the client in the CRM", async () => {
+    const noModel = async () => {
+      throw new Error("the AI must not be called for plain answers");
+    };
+    const say = async (msg: string) => runTurn(await state(), msg, "es", { type: "other" }, noModel as never);
+    let r = await say("Comprar");
+    expect(r.text).toMatch(/¿cuál es su nombre\?/);
+    r = await say("Ana Pérez");
+    expect(r.text).toMatch(/^Mucho gusto, Ana\./);
+    expect(r.text).toMatch(/WhatsApp/);
+    r = await say("+1 809 555 0199");
+    // name + phone: the client profile is in Elvyn's CRM
+    const contactId = (await state()).contactId;
+    expect(contactId).toBeTruthy();
+    expect(r.text).toMatch(/correo electrónico\?/);
+    r = await say("Prefiero no indicarlo");
+    expect(r.options).toEqual(["Apartamento", "Villa / Casa", "Terreno", "Local comercial"]);
+    for (const [answer, next] of [
+      ["Apartamento", /listo para entregar/],
+      ["Lista para entregar", /ciudad o zona/],
+      ["Cabrera", /habitaciones/],
+      ["2", /baños/],
+      ["2", /parqueos/],
+      ["1", /Dónde lo prefiere/],
+      ["Cerca de la playa", /piso/],
+      ["Indiferente", /presupuesto/],
+      ["Más de US$170,000", /al contado o con financiamiento/],
+    ] as [string, RegExp][]) {
+      r = await say(answer);
+      expect(r.text).toMatch(next);
+      // one question per message
+      expect(r.text.match(/\?/g)?.length).toBe(1);
+    }
+    r = await say("Al contado");
+    // the search runs with every answer; then appointment or more information
+    expect(r.options).toEqual(r.cards.length ? ["Agendar una cita", "Más información"] : ["En la mañana", "En la tarde"]);
+    if (r.cards.length) r = await say("Más información");
+    expect(r.text).toMatch(/En qué momento prefiere que le contactemos\?/);
+    r = await say("En la tarde");
+    r = await say("WhatsApp");
+    expect(r.text).toMatch(/^¡Gracias por completar el formulario, Ana! Un agente se comunicará con usted a la mayor brevedad, por WhatsApp en horario de la tarde\./);
+    expect(r.text).toMatch(/se considera confidencial/);
+    expect(r.options ?? []).toEqual([]);
+    const db = await getDb();
+    const [c] = await db.select().from(schema.contacts).where(eq(schema.contacts.id, contactId!));
+    expect(c.fullName).toBe("Ana Pérez");
+    expect(c.criteria).toMatchObject({ intent: "buy", zones: ["Cabrera"], bedrooms: 2, bathrooms: 2, parking: 1, locationPref: "Cerca de la playa", budgetMin: 170000, paymentMethod: "Contado", contactTime: "Tarde", contactChannel: "WhatsApp" });
+    expect((await state()).userTurns).toBe(0); // no AI turn used
+  });
+
+  it("an appointment request ends with the calendar card (pending Elvyn's confirmation)", async () => {
+    const s = await state();
+    s.profile = { intent: "buy", full_name: "Luis Gómez", whatsapp: "+18095550123", property_types: ["villa"], delivery_stage: "Indiferente", zones: ["Cabrera"], bedrooms: 3, bathrooms: 2, property_size: "800 m²", residential: "Indiferente", setting: "Indiferente", location_pref: "Indiferente", pool: "Sí", budget_max: 2_000_000, payment_method: "Contado", funnel: { skipped: ["email"], shown: true, slugs: ["x"] } };
+    const noModel = async () => {
+      throw new Error("no AI");
+    };
+    let r = await runTurn(s, "Agendar una cita", "es", { type: "other" }, noModel as never);
+    expect(r.text).toMatch(/Por qué vía desea que le contactemos\?/);
+    r = await runTurn(await state(), "Llamada telefónica", "es", { type: "other" }, noModel as never);
+    expect(r.handoff).toMatchObject({ reason: "visit", includeVisitForm: true, status: "proposed" });
+    expect(r.text).toMatch(/elija abajo hasta tres fechas/);
+  });
+
+  it("free text goes to the AI; its own questions are replaced by the next question of the questionnaire", async () => {
+    const s = await state();
+    s.profile = { intent: "buy", full_name: "Ana", whatsapp: "+18095550199", funnel: { skipped: ["email"] } };
+    const m = scripted([
+      () => reply([tool("update_prospect_profile", { property_types: ["villa"], zones: ["Cabrera"], must_haves: ["piscina"] })]),
+      () => reply([text("Tenemos varias villas en Cabrera. ¿Cuántas habitaciones busca?")]),
+    ]);
+    const r = await runTurn(s, "Busco una villa en Cabrera con piscina, ¿tienen?", "es", { type: "other" }, m.fn);
+    expect(r.text).toBe("Tenemos varias villas en Cabrera.\n\n**¿La desea lista para entregar, en construcción o en plano?**");
+    expect(r.options).toContain("En plano");
+    expect(r.cards).toHaveLength(0);
+    // the site told the model which question comes next
+    expect(JSON.stringify(m.calls[0].messages[1])).toMatch(/guided questionnaire: in progress/);
   });
 });
 
@@ -334,24 +433,6 @@ describe("false claim notice", () => {
     const ctx = (reason: string) => ({ lang: "es" as const, pageSlug: null, profile: {}, seenSlugs: new Set<string>(), handoff: { reason, summary: "", nextStep: "", includeVisitForm: false, propertySlug: null, status: "proposed" }, cards: [], executed: new Map() }) as any;
     expect(correctFalseClaims("He enviado tu solicitud a Elvyn.", ctx("property_search"))).not.toMatch(/visita/);
     expect(correctFalseClaims("He enviado tu solicitud a Elvyn.", ctx("visit"))).toMatch(/visita quedará pendiente/);
-  });
-});
-
-describe("funnel: data collection after properties", () => {
-  it("adds the next missing profile question when the reply asks nothing", async () => {
-    const { ensureNextQuestion } = await import("@/lib/ai/tools");
-    const ctx = (profile: Record<string, unknown>, seen = ["a"]) => ({ lang: "es" as const, pageSlug: null, profile, seenSlugs: new Set<string>(), seenBefore: new Set(seen), handoff: null, cards: [], executed: new Map() }) as any;
-    const b = { budget_max: 400000 };
-    expect(ensureNextQuestion("Buena elección.", ctx(b), "Me gusta la primera")).toMatch(/¿En qué plazo/);
-    expect(ensureNextQuestion("Perfecto.", ctx(b), "En unos 6 meses")).toMatch(/al contado o con financiamiento\?/);
-    expect(ensureNextQuestion("Perfecto.", ctx({ ...b, timeline: "6 meses", payment_method: "contado", usage: "vivir" }), "para vivir")).toMatch(/tu nombre, tu WhatsApp y tu correo\?/);
-    // never when the reply already asks something, before listings, or once everything is known
-    expect(ensureNextQuestion("¿Prefieres visita o videollamada?", ctx(b), "ok")).toBe("¿Prefieres visita o videollamada?");
-    expect(ensureNextQuestion("Ok.", ctx(b, []), "ok")).toBe("Ok.");
-    // not repeated right after it was asked, nor added when the reply already asks for it in a statement
-    expect(ensureNextQuestion("Buena elección.", ctx(b), "Me gusta la primera", "Perfecto.\n\n**¿En qué plazo te gustaría comprar?**")).toBe("Buena elección.");
-    expect(ensureNextQuestion("Dime por favor tu nombre y un WhatsApp o email.", ctx({ ...b, timeline: "x", payment_method: "y", usage: "z" }), "para vivir")).toBe("Dime por favor tu nombre y un WhatsApp o email.");
-    expect(ensureNextQuestion("Ok.", ctx({ ...b, timeline: "x", payment_method: "y", usage: "z", full_name: "Ana", email: "a@b.co" }), "ok")).toBe("Ok.");
   });
 });
 

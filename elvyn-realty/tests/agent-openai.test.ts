@@ -85,7 +85,7 @@ describe("OpenAI provider", () => {
       if (tried.length === 1) throw new OpenAI.NotFoundError(404, { message: "The model does not exist" }, undefined, new Headers());
       return completion({ content: "Hello!" });
     });
-    expect(r.text).toBe("Hello!");
+    expect(r.text).toMatch(/^Hello!\n\n\*\*How can we help you/);
     expect(tried.length).toBe(2);
     expect(tried[1]).not.toBe(tried[0]);
   });
@@ -110,7 +110,7 @@ describe("OpenAI provider", () => {
       return completion({ content: "Resumen" });
     });
     expect(choices.at(-1)).toBe("none");
-    expect(r.text).toBe("Resumen");
+    expect(r.text).toMatch(/^Resumen/);
   });
 
   it("sends reasoning_effort to GPT-5 models and retries without it if refused", async () => {
@@ -128,7 +128,7 @@ describe("OpenAI provider", () => {
         if (seen.length === 1) throw new OpenAI.BadRequestError(400, { message: "Unsupported parameter: 'reasoning_effort'" }, undefined, new Headers());
         return completion({ content: "¡Hola!" });
       });
-      expect(r.text).toBe("¡Hola!");
+      expect(r.text).toMatch(/^¡Hola!/);
       expect(seen[0]).toMatchObject({ model: "gpt-5.4", reasoning_effort: "low" });
       expect(seen[0].max_completion_tokens).toBeGreaterThanOrEqual(4000);
       expect(seen[1].model).toBe("gpt-5.4");

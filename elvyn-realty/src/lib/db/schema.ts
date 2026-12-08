@@ -32,6 +32,20 @@ export interface Criteria {
   guests?: number | null;
   dates?: string | null;
   multipleUnits?: boolean | null;
+  // Elvyn's guided questionnaire (assistant)
+  deliveryStage?: string | null;
+  bathrooms?: number | null;
+  parking?: number | null;
+  locationPref?: string | null;
+  floorPref?: string | null;
+  propertySize?: string | null;
+  residential?: string | null;
+  setting?: string | null;
+  seaView?: string | null;
+  pool?: string | null;
+  financingType?: string | null;
+  contactTime?: string | null;
+  contactChannel?: string | null;
 }
 
 export const contacts = pgTable("contacts", {

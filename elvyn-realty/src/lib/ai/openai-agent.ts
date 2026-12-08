@@ -6,8 +6,9 @@ import type { Lang } from "@/i18n/config";
 import { log } from "@/lib/log";
 import { systemPrompt } from "./prompt";
 import { syncChatProfile } from "@/lib/crm/chat-profile";
-import { budgetFromText, PROFILE_INFO, correctFalseClaims, ensureBudgetQuestion, ensureNextQuestion, listingsAllowed, PROPERTY_TALK, typesFromText, visitorLang, ensureCards, ensureHandoff, executeTool, TOOL_DEFINITIONS, type ToolContext } from "./tools";
+import { budgetFromText, PROFILE_INFO, correctFalseClaims, listingsAllowed, PROPERTY_TALK, typesFromText, visitorLang, ensureCards, ensureHandoff, executeTool, TOOL_DEFINITIONS, type ToolContext } from "./tools";
 import { recordUsage } from "./usage";
+import { applyFunnel, funnelLang } from "./guided";
 import { loadTranscript, saveTurn, type ChatSessionState } from "./store";
 import type { PageContext, TurnResult } from "./agent";
 
@@ -76,6 +77,7 @@ export async function runTurnOpenAI(
   ctx.listingsAllowed = listingsAllowed(ctx, userText, previousReply ?? "");
   let finalText = "";
   let refused = false;
+  let options: string[] = [];
 
   try {
     for (let round = 0; round <= env.ai.maxToolRounds; round++) {
@@ -182,24 +184,31 @@ export async function runTurnOpenAI(
     await ensureCards(ctx, text);
     ensureHandoff(userText, ctx);
     const original = text;
-    text = ensureBudgetQuestion(text, ctx, userText, previousReply ?? "");
-    text = ensureNextQuestion(text, ctx, userText, previousReply ?? "");
     const corrected = correctFalseClaims(text, ctx, JSON.stringify(ctx.handoff) !== handoffBefore && ctx.handoff?.status === "proposed");
-    if (corrected !== original) {
-      // Keep the final wording in the history too (no repeated false claim, no repeated budget question).
+    // Elvyn's guided questionnaire: one question at a time, in his order, with buttons.
+    if (!ctx.profile.intent && ctx.pageSlug) ctx.profile.intent = "buy";
+    const guided = await applyFunnel(corrected, ctx, state.profile, userText, funnelLang(ctx.profile, userText, lang));
+    options = guided.options;
+    const finalReply = guided.text;
+    // Answers read by the questionnaire after the reply also reach the CRM profile.
+    const again = { ...state, profile: ctx.profile };
+    ctx.savedInCrm = await syncChatProfile(again);
+    state.contactId = again.contactId;
+    if (finalReply !== original) {
+      // Keep the final wording in the history too (no repeated false claim, no repeated question).
       const lastMsg = newMessages[newMessages.length - 1];
       if (lastMsg.raw.role === "assistant") {
-        lastMsg.raw = { ...lastMsg.raw, content: corrected } as ChatCompletionMessageParam;
+        lastMsg.raw = { ...lastMsg.raw, content: finalReply } as ChatCompletionMessageParam;
         lastMsg.content = lastMsg.raw;
       }
-      text = corrected;
+      text = finalReply;
     }
   }
   const contactKeys = ["full_name", "whatsapp", "email", "country"] as const;
   const contactGiven = contactKeys.some((k) => ctx.profile[k] && ctx.profile[k] !== state.profile[k]);
   // New card, or the same card again pre-filled when the visitor typed their details in the chat after it appeared.
   const handoffChanged = ctx.handoff?.status === "proposed" && (JSON.stringify(ctx.handoff) !== handoffBefore || contactGiven);
-  const display = { text, cards: ctx.cards, handoff: handoffChanged ? ctx.handoff : null };
+  const display = { text, cards: ctx.cards, handoff: handoffChanged ? ctx.handoff : null, options };
   newMessages[newMessages.length - 1].display = display;
 
   state.profile = ctx.profile;
@@ -209,7 +218,7 @@ export async function runTurnOpenAI(
   if (ctx.pageSlug) state.propertySlug = ctx.pageSlug;
   await saveTurn(state, newMessages.map(({ role, content, display }) => ({ role, content, display })));
   await recordUsage(state.id, env.ai.model, {}, "turn");
-  return { mode: refused ? "refusal" : "ok", text, cards: ctx.cards, handoff: display.handoff };
+  return { mode: refused ? "refusal" : "ok", text, cards: ctx.cards, handoff: display.handoff, options };
 }
 
 const HISTORY_MAX_MESSAGES = 40;

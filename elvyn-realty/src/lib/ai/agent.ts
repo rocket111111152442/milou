@@ -10,6 +10,8 @@ import { correctFalseClaims, typesFromText, visitorLang, ensureCards, ensureHand
 import { recordUsage, budgetBlock } from "./usage";
 import { loadTranscript, saveTurn, type ChatSessionState } from "./store";
 import { runTurnOpenAI, type OpenAICreateFn } from "./openai-agent";
+import { applyFunnel, funnelLang, scriptedTurn } from "./guided";
+import { pendingStep, question } from "./funnel";
 
 type Params = Anthropic.Beta.MessageCreateParamsNonStreaming;
 type Message = Anthropic.Beta.BetaMessage;
@@ -29,6 +31,8 @@ export interface TurnResult {
   text: string;
   cards: Card[];
   handoff: (Handoff & { propertyTitle?: string | null }) | null;
+  /** Buttons of the questionnaire's next question (the label is sent as the visitor's answer). */
+  options?: string[];
 }
 
 const SUPPORTS_SERVER_FALLBACK = /^claude-(opus-5-5|sonnet-5-5|fable-5|opus-5$)/;
@@ -48,6 +52,13 @@ function contextMessage(state: ChatSessionState, lang: Lang, page: PageContext):
         ? "catalogue search page"
         : "general page";
   const handoff = !state.handoff ? "not proposed" : state.handoff.status === "sent" ? "SENT: the visitor sent their request to Elvyn; a prospect record exists" : "card shown, NOT sent yet";
+  const step = pendingStep(state.profile);
+  const q = step && !["show", "done"].includes(step) ? question(step, state.profile, (state.profile.funnel?.lang as "es" | "en" | "fr" | undefined) ?? (lang === "en" ? "en" : "es")).text : null;
+  const guided = q
+    ? `in progress. After your reply the site asks the next question itself: «${q}». Do NOT ask any question yourself; answer the visitor's message briefly (1–3 short sentences) and save every detail they gave with update_prospect_profile.`
+    : step === "show"
+      ? "the site now shows the matching listings itself. Do NOT ask any question; reply in one or two short sentences."
+      : "complete. Answer freely and helpfully, at most one question per message.";
   const crm = state.contactId ? "SAVED: the visitor's client profile is in Elvyn's CRM (kept up to date)" : "not saved yet (needs their name and a WhatsApp/phone or email)";
   return [
     "[Site context — written by the website, not by the visitor]",
@@ -56,6 +67,7 @@ function contextMessage(state: ChatSessionState, lang: Lang, page: PageContext):
     `Current page: ${pageLine}`,
     `Request to Elvyn: ${handoff}`,
     `Client profile in Elvyn's CRM: ${crm}`,
+    `Elvyn's guided questionnaire: ${guided}`,
     "Calendar connected: no (visit requests stay pending confirmation by Elvyn)",
     `Office hours: ${site.hours?.en ?? "not published"}. The office is ${isOfficeOpen() ? "OPEN now" : "CLOSED now: when handing over, say Elvyn will reply on the next business day"}.`,
     `Catalogue: ${catalogMode() === "demo" ? "DEMO snapshot of 2026-11-24, not live" : "live"}`,
@@ -85,6 +97,9 @@ export async function runTurn(
   const empty = { cards: [], handoff: null };
   const avail = assistantAvailable();
   if (!avail.ok) return { mode: "fallback", reason: avail.reason, text: "", ...empty };
+  // A plain answer to the questionnaire is handled by the site itself (no AI call, no credit used).
+  const scripted = await scriptedTurn(state, userText, lang, page);
+  if (scripted) return scripted;
   if (state.userTurns >= env.ai.maxTurnsPerSession) return { mode: "limit", reason: "session_turns", text: "", ...empty };
   const blocked = await budgetBlock();
   if (blocked) return { mode: "fallback", reason: blocked, text: "", ...empty };
@@ -113,6 +128,7 @@ export async function runTurn(
   const useFallbacks = SUPPORTS_SERVER_FALLBACK.test(env.ai.model);
   const texts: string[] = [];
   let refused = false;
+  let options: string[] = [];
 
   try {
     for (let round = 0; round <= env.ai.maxToolRounds; round++) {
@@ -172,12 +188,16 @@ export async function runTurn(
     await ensureCards(ctx, text);
     ensureHandoff(userText, ctx);
     text = correctFalseClaims(text, ctx, JSON.stringify(ctx.handoff) !== handoffBefore && ctx.handoff?.status === "proposed");
+    if (!ctx.profile.intent && ctx.pageSlug) ctx.profile.intent = "buy";
+    const guided = await applyFunnel(text, ctx, state.profile, userText, funnelLang(ctx.profile, userText, lang));
+    text = guided.text;
+    options = guided.options;
   }
   const contactKeys = ["full_name", "whatsapp", "email", "country"] as const;
   const contactGiven = contactKeys.some((k) => ctx.profile[k] && ctx.profile[k] !== state.profile[k]);
   // New card, or the same card again pre-filled when the visitor typed their details in the chat after it appeared.
   const handoffChanged = ctx.handoff?.status === "proposed" && (JSON.stringify(ctx.handoff) !== handoffBefore || contactGiven);
-  const display = { text, cards: ctx.cards, handoff: handoffChanged ? ctx.handoff : null };
+  const display = { text, cards: ctx.cards, handoff: handoffChanged ? ctx.handoff : null, options };
   newMessages[newMessages.length - 1].display = display;
 
   state.profile = ctx.profile;
@@ -188,5 +208,5 @@ export async function runTurn(
   await saveTurn(state, newMessages);
   await recordUsage(state.id, env.ai.model, {}, "turn");
 
-  return { mode: refused ? "refusal" : "ok", text, cards: ctx.cards, handoff: display.handoff };
+  return { mode: refused ? "refusal" : "ok", text, cards: ctx.cards, handoff: display.handoff, options };
 }

@@ -71,7 +71,7 @@ export const env = {
     creditShare: num("AI_CREDIT_SHARE", 0.4) ?? 0.4,
     /** Optional reasoning effort for GPT-5 models (none, minimal, low, medium, high). */
     reasoningEffort: str("AI_REASONING_EFFORT", "low"),
-    perIpPer10Min: int("AI_RATE_LIMIT_PER_IP_10MIN", 25),
+    perIpPer10Min: int("AI_RATE_LIMIT_PER_IP_10MIN", 60),
   },
 
   crm: {

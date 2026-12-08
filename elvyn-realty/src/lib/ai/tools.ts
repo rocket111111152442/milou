@@ -8,6 +8,7 @@ import { filterListings, fold, impliedUsdDopRate, sortListings } from "@/lib/cat
 import { formatArea, priceLabel, locationLabel, categoryLabel } from "@/lib/catalog/format";
 import { DEFAULT_FILTERS } from "@/lib/catalog/filters";
 import type { ListingDetail, ListingSummary, SearchFilters } from "@/lib/catalog/types";
+import { budgetFromText, funnelState, pendingStep, sequence } from "./funnel";
 
 /* ------------------------------------------------------------------ session state */
 
@@ -41,6 +42,23 @@ export const profileSchema = z
     dates: z.string().max(120).nullable(),
     multiple_units: z.boolean().nullable(),
     interested_property_slugs: z.array(z.string().max(200)).max(10).nullable(),
+    // Elvyn's guided questionnaire (2026-12-08)
+    delivery_stage: z.string().max(60).nullable(),
+    bathrooms: z.number().int().min(0).max(30).nullable(),
+    parking: z.number().int().min(0).max(30).nullable(),
+    location_pref: z.string().max(60).nullable(),
+    floor_pref: z.string().max(60).nullable(),
+    residential: z.string().max(60).nullable(),
+    setting: z.string().max(60).nullable(),
+    sea_view: z.string().max(60).nullable(),
+    pool: z.string().max(60).nullable(),
+    financing_type: z.string().max(80).nullable(),
+    contact_time: z.string().max(40).nullable(),
+    contact_channel: z.string().max(40).nullable(),
+    /** Progress of the questionnaire: written by the site only, never by the model. */
+    funnel: z
+      .object({ skipped: z.array(z.string()).optional(), asked: z.record(z.string(), z.number()).optional(), shown: z.boolean().optional(), slugs: z.array(z.string()).optional(), next_action: z.enum(["visit", "info"]).optional(), done: z.boolean().optional(), lang: z.string().optional() })
+      .nullable(),
   })
   .partial();
 export type Profile = z.infer<typeof profileSchema>;
@@ -219,6 +237,18 @@ export const TOOL_DEFINITIONS: Anthropic.Beta.BetaTool[] = [
       dates: nStr,
       multiple_units: nullable({ type: "boolean" }),
       interested_property_slugs: nStrArr,
+      delivery_stage: { ...nStr, description: "Lista para entregar / En construcción / En plano / Indiferente" },
+      bathrooms: nInt,
+      parking: nInt,
+      location_pref: { ...nStr, description: "En la ciudad / Cerca de la playa / Frente al mar / Con vista al mar / Indiferente" },
+      floor_pref: nStr,
+      residential: { ...nStr, description: "Dentro de un residencial / Fuera de un residencial / Indiferente" },
+      setting: { ...nStr, description: "En la montaña / Terreno llano / En la ciudad / Indiferente" },
+      sea_view: { ...nStr, description: "Con vista al mar / Sin vista al mar / Indiferente" },
+      pool: { ...nStr, description: "Sí / No es necesario" },
+      financing_type: { ...nStr, description: "Préstamo bancario / Plan de pagos del proyecto / other" },
+      contact_time: { ...nStr, description: "Mañana / Tarde" },
+      contact_channel: { ...nStr, description: "WhatsApp / Llamada telefónica / Correo electrónico" },
     }),
   },
   {
@@ -414,10 +444,10 @@ export async function executeTool(name: string, rawInput: unknown, ctx: ToolCont
           ctx.searchHeld = true;
           return {
             content: JSON.stringify({
-              status: "held_until_budget",
+              status: "held_until_questionnaire_done",
               available_matches: matches.length,
               instruction:
-                "Do not show or describe listings yet (Elvyn's method). If there are matches, you may say we have options; if there are 0, say Elvyn will look for options through his network. Then ask the next funnel question, in this order: first the type-specific details of step 2 (if not asked yet in this conversation), and only after that the exact budget question.",
+                "Do not show or describe listings yet (Elvyn's guided questionnaire). If there are matches, you may say in one sentence that we have options and that they will be shown after a few questions; if there are 0, say Elvyn will look for options through his network. Do not ask any question: the site appends the next question of the questionnaire.",
             }),
           };
         }
@@ -520,7 +550,7 @@ export async function executeTool(name: string, rawInput: unknown, ctx: ToolCont
       case "update_prospect_profile": {
         const parsed = profileSchema.parse(rawInput);
         for (const [k, v] of Object.entries(parsed)) {
-          if (v === null || v === undefined || (Array.isArray(v) && v.length === 0)) continue;
+          if (k === "funnel" || v === null || v === undefined || (Array.isArray(v) && v.length === 0)) continue;
           (ctx.profile as Record<string, unknown>)[k] = v;
         }
         return { content: JSON.stringify({ saved: true, profile: ctx.profile }) };
@@ -743,122 +773,26 @@ export function correctFalseClaims(text: string, ctx: ToolContext, cardShown = f
   return body ? `${notice}\n\n${body}` : notice;
 }
 
-const BUDGET_Q = {
-  es: "Para encontrar tu propiedad ideal, ¿cuál es tu presupuesto máximo?",
-  en: "To find your ideal property, what is your maximum budget?",
-  fr: "Pour trouver ta propriété idéale, quel est ton budget maximum ?",
-} as const;
-// Phrasings that actually ASK the visitor for their budget (a passing mention of "presupuesto" does not count).
 const FIGURE = /\d[\d.,\s]*(k|mil|000|usd|us\$|\$|dólares|dolares|dollars|pesos|rd\$|€|millón|millones|million)/i;
-// Type-specific details of step 2 (bedrooms, size, pool, view, gated residence…).
-const DETAILS = /(?<![\p{L}])(habitaci[oó]n(es)?|hab|dormitorios?|cuartos?|rec[aá]maras?|bedrooms?|chambres?|m2|m²|metros?|piscina|pool|piscine|vista|view|vue|residencial|gated|cerrad[oa])(?![\p{L}])/iu;
 const WANTS_LISTINGS = /(mu[eé]str[ae]?(me|nos)?|ens[eé][nñ]a(me)?|quiero ver|ver (las |unas |algunas )?(opciones|propiedades)|qu[eé] opciones|show me|let me see|what do you have|montre[sz]?(-moi)?|voir les (options|biens))/iu;
 
 /**
- * Elvyn's funnel gate: listings are shown once the budget is known (or the visitor skipped the budget
- * question, explicitly asks to see options, or is on a property page).
+ * Elvyn's guided questionnaire: listings are shown once the questions before the "show" step are
+ * answered (or the visitor explicitly asks to see options, or is on a property page).
  */
-export function listingsAllowed(ctx: ToolContext, userText: string, previousReply: string): boolean {
-  const p = ctx.profile;
+export function listingsAllowed(ctx: ToolContext, userText: string, _previousReply = ""): boolean {
+  void _previousReply;
   if (ctx.pageSlug || ctx.handoff?.status === "sent") return true;
-  if (p.budget_max || p.budget_min || p.expected_price || p.intent === "sell") return true;
-  if (FIGURE.test(userText) || FIGURE.test(ctx.visitorText ?? "") || WANTS_LISTINGS.test(userText)) return true;
-  return asksBudget(previousReply); // budget asked and answered without a figure: never block
+  if (WANTS_LISTINGS.test(userText)) return true;
+  const f = funnelState(ctx.profile);
+  if (f.shown || f.done) return true;
+  const step = pendingStep(ctx.profile);
+  if (!step) return true;
+  const seq = sequence(ctx.profile);
+  return seq.includes("show") ? seq.indexOf(step) >= seq.indexOf("show") : ctx.profile.intent === "other" || ctx.profile.intent === "sell";
 }
 
-const ASKS_BUDGET =
-  /(cu[aá]l|qu[eé]) (es |ser[ií]a )?(tu|su) presupuesto|presupuesto m[aá]ximo|(tu|su) presupuesto\s*\?|cu[aá]nto (quieres|deseas|puedes|piensas|planeas) (invertir|pagar|gastar)|what('?s| is| would be) your (maximum |max |total )?budget|your (maximum |max )?budget\s*\?|how much (do|would|can|are) you (want|plan|willing|looking)|quel (est|serait) (ton|votre) budget|(ton|votre) budget (maximum|max)/i;
-const asksBudget = (t: string) => t.split(/(?<=[.!?\n])/).some((sentence) => sentence.includes("?") && ASKS_BUDGET.test(sentence));
+/** Visitor messages carrying profile data (amounts, contact details): the model must save them. */
+export const PROFILE_INFO = new RegExp([FIGURE.source, String.raw`[\w.+-]+@[\w-]+\.[\w.]+`, String.raw`\+?\d[\d\s().-]{6,}\d`].join("|"), "iu");
 
-/**
- * Funnel guard (Elvyn): once the type of property is known, the budget must be asked. If the visitor
- * has not given one and the reply does not ask for it, the site adds the question — unless the
- * previous reply already asked it (no back-to-back repetition).
- */
-export function ensureBudgetQuestion(text: string, ctx: ToolContext, userText: string, previousReply: string): string {
-  if (!text || ctx.handoff?.status === "sent") return text;
-  const p = ctx.profile;
-  if (p.budget_max || p.budget_min || p.expected_price || p.intent === "sell") return text;
-  if (FIGURE.test(userText) || FIGURE.test(ctx.visitorText ?? "")) return text; // a figure was given
-  const typeKnown = Boolean(p.property_types?.length || ctx.requestedTypes?.length || LAND_WORDS.test(userText) || BUILT_WORDS.test(userText));
-  if (!typeKnown) return text;
-  if (asksBudget(text) || asksBudget(previousReply)) return text;
-  // Budget comes after the type-specific details: only once they were given or asked, or listings are shown.
-  const detailsDone = ctx.cards.length > 0 || DETAILS.test(userText) || (previousReply.includes("?") && DETAILS.test(previousReply));
-  if (!detailsDone) return text;
-  return `${text.trim()}\n\n**${BUDGET_Q[ctx.replyLang ?? ctx.lang]}**`;
-}
-
-const NEXT_Q = {
-  timeline: { es: "¿En qué plazo te gustaría comprar?", en: "When would you like to buy?", fr: "Dans quel délai aimerais-tu acheter ?" },
-  payment: { es: "¿Cómo piensas pagarla: al contado o con financiamiento?", en: "How do you plan to pay: cash or financing?", fr: "Comment penses-tu payer : comptant ou avec un financement ?" },
-  usage: { es: "¿La quieres para vivir, para vacacionar o como inversión?", en: "Is it to live in, for vacations or as an investment?", fr: "C'est pour y vivre, pour les vacances ou comme investissement ?" },
-  contact: {
-    es: "Para que Elvyn te envíe las opciones y te dé seguimiento, ¿me compartes tu nombre, tu WhatsApp y tu correo?",
-    en: "So Elvyn can send you the options and follow up, could you share your name, WhatsApp and email?",
-    fr: "Pour qu'Elvyn t'envoie les options et assure le suivi, peux-tu me donner ton nom, ton WhatsApp et ton e-mail ?",
-  },
-} as const;
-const SAID = {
-  timeline: /(?<![\p{L}])(mes(es)?|años?|semanas?|months?|years?|weeks?|mois|ans?|ahora|ya mismo|inmediat\p{L}*|pronto|asap|right away|tout de suite)(?![\p{L}])/iu,
-  payment: /(contado|financ\p{L}*|hipotec\p{L}*|cr[eé]dito|pr[eé]stamo|cash|mortgage|loan|comptant|cr[eé]dit)/iu,
-  usage: /(vivir|vacacion\p{L}*|invers\p{L}*|invertir|alquil\p{L}*|rentar|live|vacation|holiday|invest\p{L}*|rent|vivre|vacances|investiss\p{L}*|louer)/iu,
-};
-
-/**
- * Elvyn's rule: showing properties never ends the data collection. When listings were already shown
- * and the reply asks nothing, the site adds the next missing question of the client profile.
- */
-// The reply already deals with the topic (even without a question mark): no extra question.
-const MENTIONS = {
-  timeline: /(plazo|cu[aá]ndo|timeline|when|d[eé]lai|quand)/iu,
-  payment: /(contado|financ|pago|pagar|cash|pay|comptant|payer)/iu,
-  usage: /(vivir|vacacion|inversi[oó]n|invest|live in|vivre|vacances)/iu,
-  contact: /(tu nombre|tu whatsapp|tu correo|tu email|your name|your whatsapp|your email|ton nom|ton whatsapp|ton e-mail)/iu,
-};
-
-export function ensureNextQuestion(text: string, ctx: ToolContext, userText: string, previousReply = ""): string {
-  if (!text || text.includes("?") || ctx.handoff?.status === "sent") return text;
-  const p = ctx.profile;
-  if (p.intent === "sell" || p.intent === "rent") return text;
-  const shown = ctx.cards.length > 0 || (ctx.seenBefore?.size ?? 0) > 0;
-  if (!shown || !(p.budget_max || p.budget_min || FIGURE.test(ctx.visitorText ?? userText))) return text;
-  const lang = ctx.replyLang ?? ctx.lang;
-  const said = (k: keyof typeof SAID) => SAID[k].test(`${ctx.visitorText ?? ""}\n${userText}`);
-  let next: keyof typeof NEXT_Q | null = null;
-  if (!p.timeline && !said("timeline")) next = "timeline";
-  else if (!p.payment_method && !said("payment")) next = "payment";
-  else if (!p.usage && !said("usage")) next = "usage";
-  else if (!(p.full_name && (p.whatsapp || p.email))) next = "contact";
-  if (!next || MENTIONS[next].test(text)) return text;
-  // Asked in the previous reply and not answered: never repeat it right away.
-  if (previousReply.includes(NEXT_Q[next][lang])) return text;
-  return `${text.trim()}\n\n**${NEXT_Q[next][lang]}**`;
-}
-
-/** Visitor messages carrying profile data (amounts, timeline, payment, use, contact details). */
-export const PROFILE_INFO = new RegExp(
-  [FIGURE.source, SAID.timeline.source, SAID.payment.source, SAID.usage.source, String.raw`[\w.+-]+@[\w-]+\.[\w.]+`, String.raw`\+?\d[\d\s().-]{6,}\d`].join("|"),
-  "iu",
-);
-
-/**
- * Safety net for the CRM profile: when the visitor states a budget and the model did not save it,
- * the amount is read from the message ("hasta 400 mil dólares", "300k", "1.2 millones de pesos").
- */
-export function budgetFromText(t: string): { amount: number; currency: "USD" | "DOP" | "EUR" } | null {
-  const m = t.match(/(\d+(?:[.,]\d+)*)\s*(mill[oó]n(?:es)?|millions?|k|mil(?![\p{L}])|m(?![\p{L}²2]))?\s*(?:de\s+)?(us\$|usd|d[oó]lares|dollars|\$|rd\$|pesos|dop|€|eur|euros)?/iu);
-  if (!m) return null;
-  const raw = m[1];
-  const unit = (m[2] ?? "").toLowerCase();
-  const cur = (m[3] ?? "").toLowerCase();
-  if (!unit && !cur && !/\d{4,}/.test(raw.replace(/[.,]/g, ""))) return null;
-  const grouped = /^\d{1,3}([.,]\d{3})+$/.test(raw);
-  let n = grouped ? Number(raw.replace(/[.,]/g, "")) : Number(raw.replace(",", "."));
-  if (!Number.isFinite(n) || n <= 0) return null;
-  if (unit === "k" || unit === "mil") n *= 1_000;
-  else if (unit) n *= 1_000_000;
-  if (n < 1_000) return null;
-  const currency = /rd\$|pesos|dop/.test(cur) ? "DOP" : /€|eur/.test(cur) ? "EUR" : "USD";
-  return { amount: Math.round(n), currency };
-}
+export { budgetFromText };

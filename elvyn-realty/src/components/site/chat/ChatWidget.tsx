@@ -21,7 +21,24 @@ interface Msg {
   cards?: Card[];
   handoff?: HandoffView | null;
   prefill?: Prefill;
+  /** Answer buttons of the questionnaire's question in this message. */
+  options?: string[];
   kind?: "fallback" | "limit" | "error" | "done";
+}
+
+/** Answer buttons: one tap sends the answer (the visitor can always type instead). */
+function OptionButtons({ options, onPick, label }: { options: string[]; onPick: (o: string) => void; label: string }) {
+  return (
+    <ul className="mt-2 flex flex-wrap gap-1.5 pl-9" aria-label={label}>
+      {options.map((o) => (
+        <li key={o}>
+          <button type="button" onClick={() => onPick(o)} className="min-h-[38px] rounded-full border border-brand/60 bg-white px-3.5 text-[13px] font-semibold text-navy hover:border-brand hover:bg-brand-50">
+            {o}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** Minimal safe formatter: **bold**, line breaks and "- " bullets. No HTML injection. */
@@ -247,8 +264,8 @@ export function ChatWidget({ lang, enabled }: { lang: Lang; enabled: boolean }) 
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ message: msg, lang, page: { type: page.type, slug: page.slug ?? null, title: page.title ?? null } }),
         });
-        const d = (await res.json().catch(() => ({ mode: "error" }))) as { mode: string; text?: string; cards?: Card[]; handoff?: HandoffView | null; prefill?: Prefill };
-        if (d.mode === "ok" || d.mode === "refusal") setMessages((m) => [...m, { role: "assistant", text: d.text ?? "", cards: d.cards, handoff: d.handoff ?? null, prefill: d.prefill }]);
+        const d = (await res.json().catch(() => ({ mode: "error" }))) as { mode: string; text?: string; cards?: Card[]; handoff?: HandoffView | null; prefill?: Prefill; options?: string[] };
+        if (d.mode === "ok" || d.mode === "refusal") setMessages((m) => [...m, { role: "assistant", text: d.text ?? "", cards: d.cards, handoff: d.handoff ?? null, prefill: d.prefill, options: d.options }]);
         else if (d.mode === "limit") setMessages((m) => [...m, { role: "notice", text: t.limitReached, kind: "limit" }]);
         else if (d.mode === "fallback") {
           setAvailable(false);
@@ -324,13 +341,29 @@ export function ChatWidget({ lang, enabled }: { lang: Lang; enabled: boolean }) 
                 <div key={i} className="ml-auto max-w-[85%] whitespace-pre-line rounded-2xl rounded-tr-md bg-navy px-3.5 py-2.5 text-[14px] leading-relaxed text-white">{m.text}</div>
               ) : m.role === "assistant" ? (
                 <div key={i} className="max-w-[92%]">
-                  {m.text && (
-                    <div className="flex items-start gap-2">
-                      <RealtyAvatar size={28} className="mt-0.5 shrink-0" />
-                      <div className="min-w-0 rounded-2xl rounded-tl-md bg-navy-50 px-3.5 py-2.5 text-[14px] leading-relaxed text-ink"><RichText text={m.text} /></div>
-                    </div>
+                  {(() => {
+                    // With listings, the questionnaire's question is shown under the cards, next to its buttons.
+                    const hasCards = Boolean(m.cards && m.cards.length > 0);
+                    const cut = hasCards ? m.text.lastIndexOf("\n\n**") : -1;
+                    const head = cut > 0 ? m.text.slice(0, cut) : m.text;
+                    const tail = cut > 0 ? m.text.slice(cut + 2) : "";
+                    const bubble = (txt: string) => (
+                      <div className="flex items-start gap-2">
+                        <RealtyAvatar size={28} className="mt-0.5 shrink-0" />
+                        <div className="min-w-0 rounded-2xl rounded-tl-md bg-navy-50 px-3.5 py-2.5 text-[14px] leading-relaxed text-ink"><RichText text={txt} /></div>
+                      </div>
+                    );
+                    return (
+                      <>
+                        {head && bubble(head)}
+                        {hasCards && <ul className="mt-2 space-y-2">{m.cards!.map((c) => <PropertyCard key={c.slug} c={c} why={t.cardWhy} />)}</ul>}
+                        {tail && <div className="mt-2">{bubble(tail)}</div>}
+                      </>
+                    );
+                  })()}
+                  {m.options && m.options.length > 0 && i === messages.length - 1 && !busy && (
+                    <OptionButtons options={m.options} onPick={(o) => void send(o)} label={lang === "es" ? "Respuestas" : "Answers"} />
                   )}
-                  {m.cards && m.cards.length > 0 && <ul className="mt-2 space-y-2">{m.cards.map((c) => <PropertyCard key={c.slug} c={c} why={t.cardWhy} />)}</ul>}
                   {m.handoff && m.handoff.status !== "sent" && i === lastCardIndex && (
                     <HandoffCard
                       lang={lang}

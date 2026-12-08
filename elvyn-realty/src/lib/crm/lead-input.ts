@@ -26,6 +26,19 @@ export const criteriaInput = z
     guests: z.coerce.number().int().min(1).max(50).optional().nullable().catch(null),
     dates: text(120),
     multipleUnits: z.boolean().optional().nullable(),
+    deliveryStage: text(60),
+    bathrooms: z.coerce.number().int().min(0).max(30).optional().nullable().catch(null),
+    parking: z.coerce.number().int().min(0).max(30).optional().nullable().catch(null),
+    locationPref: text(60),
+    floorPref: text(60),
+    propertySize: text(80),
+    residential: text(60),
+    setting: text(60),
+    seaView: text(60),
+    pool: text(60),
+    financingType: text(80),
+    contactTime: text(40),
+    contactChannel: text(40),
   })
   .partial();
 
