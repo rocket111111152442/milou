@@ -74,6 +74,13 @@ export const env = {
     perIpPer10Min: int("AI_RATE_LIMIT_PER_IP_10MIN", 60),
   },
 
+  /** Google reviews on the site. Key server-side only; without key/place ID only the button is shown (if a URL is known). */
+  googleReviews: {
+    apiKey: str("GOOGLE_PLACES_API_KEY"),
+    placeId: str("GOOGLE_PLACE_ID"),
+    url: str("GOOGLE_REVIEWS_URL"),
+  },
+
   crm: {
     priorityBudgetUsd: num("PRIORITY_BUDGET_USD", 150000) ?? 150000,
     /** DOP per USD, only used to compare DOP budgets with the priority threshold. Unset = not converted. */

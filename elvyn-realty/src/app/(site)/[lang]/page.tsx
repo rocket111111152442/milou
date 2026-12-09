@@ -12,6 +12,7 @@ import { ListingCard } from "@/components/site/ListingCard";
 import { AeImage } from "@/components/site/AeImage";
 import { CountUp } from "@/components/site/Motion";
 import { Words } from "@/components/site/Words";
+import { GoogleReviews } from "@/components/site/GoogleReviews";
 import { IconArrowRight, IconBuilding, IconGlobe, IconHome, IconKey, IconPhone, IconShield, IconTag, IconWhatsApp, IconChat, IconCheck } from "@/components/site/Icons";
 import heroImg from "../../../../public/img/hero.jpg";
 import elvynImg from "../../../../public/img/elvyn-profile.jpg";
@@ -205,6 +206,8 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
           </div>
         </div>
       </section>
+
+      <GoogleReviews lang={lang} />
 
       {/* Services */}
       <section className="grain relative overflow-hidden bg-navy-900 py-20 text-white sm:py-28" aria-labelledby="services-title">
