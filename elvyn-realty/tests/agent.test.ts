@@ -289,7 +289,7 @@ describe("Elvyn's guided questionnaire", () => {
     expect(sequence({ intent: "buy", property_types: ["villa"] })).not.toContain("floor");
     // formal "usted", with buttons
     const q = question("budget", { intent: "buy", property_types: ["apartment"] }, "es");
-    expect(q.options).toEqual(["US$50,000 – 100,000", "US$100,000 – 170,000", "Más de US$170,000"]);
+    expect(q.options).toEqual(["US$45,000 – 99,999", "US$100,000 – 199,999", "US$200,000 o más", "Ver en pesos (RD$)"]);
     expect(question("stage", { property_types: ["apartment"] }, "es").text).toBe("¿Lo desea listo para entregar, en construcción o en plano?");
     expect(question("stage", { property_types: ["villa"] }, "es").text).toBe("¿La desea lista para entregar, en construcción o en plano?");
     expect(question("contact_time", {}, "es").options).toEqual(["En la mañana", "En la tarde"]);
@@ -307,7 +307,7 @@ describe("Elvyn's guided questionnaire", () => {
     expect(parseAnswer("email", "ana@example.com", {}, "es")).toEqual({ set: { email: "ana@example.com" } });
     expect(parseAnswer("bathrooms", "Uno por habitación", apt, "es")).toEqual({ set: { bathrooms: 3 } });
     expect(parseAnswer("parking", "2 o más", apt, "es")).toEqual({ set: { parking: 2 } });
-    expect(parseAnswer("budget", "US$100,000 – 170,000", apt, "es")).toEqual({ set: { budget_min: 100000, budget_max: 170000, currency: "USD" } });
+    expect(parseAnswer("budget", "US$100,000 – 199,999", apt, "es")).toEqual({ set: { budget_min: 100000, budget_max: 199999, currency: "USD" } });
     expect(parseAnswer("budget", "hasta 120 mil dólares", apt, "es")).toEqual({ set: { budget_max: 120000, currency: "USD" } });
     expect(parseAnswer("city", "Río San Juan", apt, "es")).toEqual({ set: { zones: ["Río San Juan"] } });
     expect(parseAnswer("land_size", "1,000 m2", { property_types: ["land"] }, "es")?.set.property_size).toMatch(/^1.000 m²$/);
@@ -358,7 +358,7 @@ describe("Elvyn's guided questionnaire", () => {
       ["1", /Dónde lo prefiere/],
       ["Cerca de la playa", /piso/],
       ["Indiferente", /presupuesto/],
-      ["Más de US$170,000", /al contado o con financiamiento/],
+      ["US$200,000 o más", /al contado o con financiamiento/],
     ] as [string, RegExp][]) {
       r = await say(answer);
       expect(r.text).toMatch(next);
@@ -378,7 +378,7 @@ describe("Elvyn's guided questionnaire", () => {
     const db = await getDb();
     const [c] = await db.select().from(schema.contacts).where(eq(schema.contacts.id, contactId!));
     expect(c.fullName).toBe("Ana Pérez");
-    expect(c.criteria).toMatchObject({ intent: "buy", zones: ["Cabrera"], bedrooms: 2, bathrooms: 2, parking: 1, locationPref: "Cerca de la playa", budgetMin: 170000, paymentMethod: "Contado", contactTime: "Tarde", contactChannel: "WhatsApp" });
+    expect(c.criteria).toMatchObject({ intent: "buy", zones: ["Cabrera"], bedrooms: 2, bathrooms: 2, parking: 1, locationPref: "Cerca de la playa", budgetMin: 200000, paymentMethod: "Contado", contactTime: "Tarde", contactChannel: "WhatsApp" });
     expect((await state()).userTurns).toBe(0); // no AI turn used
   });
 

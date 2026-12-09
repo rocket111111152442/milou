@@ -35,6 +35,7 @@ export function applyAnswer(p: Profile, step: StepKey, ans: NonNullable<Answer>)
   if (ans.skip) setFunnel(p, { skipped: [...new Set([...(f.skipped ?? []), step])] });
   for (const [k, v] of Object.entries(ans.set)) {
     if (k === "__next_action") setFunnel(p, { next_action: v as "visit" | "info" });
+    else if (k === "__currency") setFunnel(p, { cur: v as "USD" | "DOP" });
     else (p as Record<string, unknown>)[k] = v;
   }
 }

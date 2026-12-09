@@ -50,6 +50,8 @@ export interface FunnelState {
   done?: boolean;
   /** Language the visitor writes in, once detected. */
   lang?: string;
+  /** Currency the budget ranges are shown in (Elvyn: visitors must be able to choose RD$ or US$). */
+  cur?: "USD" | "DOP";
 }
 
 /* ------------------------------------------------------------------ text helpers */
@@ -157,38 +159,46 @@ type T = Record<FLang, string>;
 const pron = (g: Group | null) => (g === "villa" ? { o: "la", a: "a" } : { o: "lo", a: "o" });
 
 /** Budget ranges shown as buttons (apartments: Elvyn's ranges; the others are proposals to validate). */
-export const BUDGET_RANGES: Record<string, { label: T; min: number | null; max: number | null }[]> = {
-  apartment: [
-    { label: { es: "US$50,000 – 100,000", en: "US$50,000 – 100,000", fr: "50 000 – 100 000 US$" }, min: 50_000, max: 100_000 },
-    { label: { es: "US$100,000 – 170,000", en: "US$100,000 – 170,000", fr: "100 000 – 170 000 US$" }, min: 100_000, max: 170_000 },
-    { label: { es: "Más de US$170,000", en: "Over US$170,000", fr: "Plus de 170 000 US$" }, min: 170_000, max: null },
-  ],
-  villa: [
-    { label: { es: "US$100,000 – 250,000", en: "US$100,000 – 250,000", fr: "100 000 – 250 000 US$" }, min: 100_000, max: 250_000 },
-    { label: { es: "US$250,000 – 500,000", en: "US$250,000 – 500,000", fr: "250 000 – 500 000 US$" }, min: 250_000, max: 500_000 },
-    { label: { es: "Más de US$500,000", en: "Over US$500,000", fr: "Plus de 500 000 US$" }, min: 500_000, max: null },
-  ],
-  land: [
-    { label: { es: "Menos de US$50,000", en: "Under US$50,000", fr: "Moins de 50 000 US$" }, min: null, max: 50_000 },
-    { label: { es: "US$50,000 – 150,000", en: "US$50,000 – 150,000", fr: "50 000 – 150 000 US$" }, min: 50_000, max: 150_000 },
-    { label: { es: "Más de US$150,000", en: "Over US$150,000", fr: "Plus de 150 000 US$" }, min: 150_000, max: null },
-  ],
-  commercial: [
-    { label: { es: "Menos de US$100,000", en: "Under US$100,000", fr: "Moins de 100 000 US$" }, min: null, max: 100_000 },
-    { label: { es: "US$100,000 – 250,000", en: "US$100,000 – 250,000", fr: "100 000 – 250 000 US$" }, min: 100_000, max: 250_000 },
-    { label: { es: "Más de US$250,000", en: "Over US$250,000", fr: "Plus de 250 000 US$" }, min: 250_000, max: null },
-  ],
-  rent: [
-    { label: { es: "Menos de US$1,000 al mes", en: "Under US$1,000 a month", fr: "Moins de 1 000 US$ par mois" }, min: null, max: 1_000 },
-    { label: { es: "US$1,000 – 2,000 al mes", en: "US$1,000 – 2,000 a month", fr: "1 000 – 2 000 US$ par mois" }, min: 1_000, max: 2_000 },
-    { label: { es: "Más de US$2,000 al mes", en: "Over US$2,000 a month", fr: "Plus de 2 000 US$ par mois" }, min: 2_000, max: null },
-  ],
+type Range = { min: number | null; max: number | null };
+/** Budget ranges in US dollars. Sale ranges given by Elvyn on 09/12/2026; rent ranges are a proposal. */
+export const BUDGET_RANGES: Record<string, Range[]> = {
+  apartment: [{ min: 45_000, max: 99_999 }, { min: 100_000, max: 199_999 }, { min: 200_000, max: null }],
+  villa: [{ min: 70_000, max: 149_999 }, { min: 150_000, max: 249_999 }, { min: 250_000, max: 399_999 }, { min: 400_000, max: null }],
+  land: [{ min: 10_000, max: 25_000 }, { min: 25_001, max: 50_000 }, { min: 50_001, max: 99_999 }, { min: 100_000, max: null }],
+  commercial: [{ min: 10_000, max: 99_999 }, { min: 100_000, max: null }],
+  rent: [{ min: null, max: 1_000 }, { min: 1_000, max: 2_000 }, { min: 2_000, max: null }],
 };
-function budgetRanges(p: Profile) {
-  if (p.intent === "rent") return BUDGET_RANGES.rent;
-  const g = typeGroup(p);
-  return BUDGET_RANGES[g && g !== "other" ? g : "villa"];
+/** Rounded RD$ per US$ used only to show the ranges in pesos (the search converts with the catalogue's own rate). */
+export const DOP_PER_USD = 60;
+const toDop = (n: number | null) => (n == null ? null : Math.round((n * DOP_PER_USD) / 50_000) * 50_000 || Math.round(n * DOP_PER_USD));
+
+function rangeLabel(r: Range, cur: "USD" | "DOP", rent: boolean): T {
+  const sym = cur === "DOP" ? "RD$" : "US$";
+  const n = (x: number) => x.toLocaleString("en-US");
+  const nf = (x: number) => x.toLocaleString("en-US").replace(/,/g, " ");
+  const m = rent ? { es: " al mes", en: " a month", fr: " par mois" } : { es: "", en: "", fr: "" };
+  if (r.min != null && r.max != null) return { es: `${sym}${n(r.min)} – ${n(r.max)}${m.es}`, en: `${sym}${n(r.min)} – ${n(r.max)}${m.en}`, fr: `${nf(r.min)} – ${nf(r.max)} ${sym}${m.fr}` };
+  if (r.min != null) return { es: `${sym}${n(r.min)} o más${m.es}`, en: `${sym}${n(r.min)} or more${m.en}`, fr: `${nf(r.min)} ${sym} ou plus${m.fr}` };
+  return { es: `Menos de ${sym}${n(r.max!)}${m.es}`, en: `Under ${sym}${n(r.max!)}${m.en}`, fr: `Moins de ${nf(r.max!)} ${sym}${m.fr}` };
 }
+
+function budgetCurrency(p: Profile): "USD" | "DOP" {
+  return funnelState(p).cur === "DOP" ? "DOP" : "USD";
+}
+function budgetRanges(p: Profile): { label: T; min: number | null; max: number | null; currency: "USD" | "DOP" }[] {
+  const rent = p.intent === "rent";
+  const g = typeGroup(p);
+  const base = rent ? BUDGET_RANGES.rent : BUDGET_RANGES[g && g !== "other" ? g : "villa"];
+  const cur = budgetCurrency(p);
+  return base.map((r) => {
+    const rr = cur === "DOP" ? { min: toDop(r.min), max: toDop(r.max) } : r;
+    return { ...rr, currency: cur, label: rangeLabel(rr, cur, rent) };
+  });
+}
+const CUR_TOGGLE: Record<"USD" | "DOP", T> = {
+  USD: { es: "Ver en pesos (RD$)", en: "Show in pesos (RD$)", fr: "Voir en pesos (RD$)" },
+  DOP: { es: "Ver en dólares (US$)", en: "Show in dollars (US$)", fr: "Voir en dollars (US$)" },
+};
 
 const opt = (es: string, en: string, fr: string): T => ({ es, en, fr });
 const ANY = opt("Indiferente", "No preference", "Peu importe");
@@ -215,7 +225,7 @@ function options(step: StepKey, p: Profile): T[] {
       : [opt("En la montaña", "In the hills", "En montagne"), opt("Terreno llano", "Flat land", "Terrain plat"), ANY];
     case "sea_view": return [opt("Con vista al mar", "With sea view", "Avec vue sur la mer"), opt("Sin vista al mar", "Without sea view", "Sans vue sur la mer"), ANY];
     case "pool": return [opt("Sí, con piscina", "Yes, with a pool", "Oui, avec piscine"), opt("No es necesario", "Not needed", "Pas nécessaire")];
-    case "budget": return budgetRanges(p).map((r) => r.label);
+    case "budget": return [...budgetRanges(p).map((r) => r.label), CUR_TOGGLE[budgetCurrency(p)]];
     case "payment": return [opt("Al contado", "Cash", "Comptant"), opt("Con financiamiento", "With financing", "Avec financement")];
     case "financing_type": return [opt("Préstamo bancario", "Bank loan", "Prêt bancaire"), opt("Plan de pagos del proyecto", "Developer payment plan", "Échéancier du promoteur"), opt("Otro", "Other", "Autre")];
     case "next_action": return [opt("Agendar una cita", "Book an appointment", "Prendre rendez-vous"), opt("Más información", "More information", "Plus d'informations")];
@@ -468,7 +478,11 @@ export function parseAnswer(step: StepKey, text: string, p: Profile, lang: FLang
     case "expected_price": {
       if (step === "budget") {
         const r = budgetRanges(p).find((x) => [x.label.es, x.label.en, x.label.fr].some((l) => foldText(l) === f));
-        if (r) return { set: { budget_min: r.min, budget_max: r.max, currency: "USD" } };
+        if (r) return { set: { budget_min: r.min, budget_max: r.max, currency: r.currency } };
+        const toggle = CUR_TOGGLE[budgetCurrency(p)];
+        if ([toggle.es, toggle.en, toggle.fr].some((l) => foldText(l) === f)) return { set: { __currency: budgetCurrency(p) === "DOP" ? "USD" : "DOP" } };
+        if (/^(en )?(pesos|rd|rd\$|dop|pesos dominicanos)$/.test(f)) return { set: { __currency: "DOP" } };
+        if (/^(en )?(dolares|dollars|usd|us|us\$)$/.test(f)) return { set: { __currency: "USD" } };
       }
       if (SKIP.test(f)) return { set: {}, skip: true };
       if (words(text) > 8 || text.includes("?")) return null;
