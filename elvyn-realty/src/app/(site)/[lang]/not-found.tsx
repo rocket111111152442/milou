@@ -8,6 +8,8 @@ export default async function NotFound() {
   const t = getDict(lang);
   return (
     <section className="container flex min-h-[60vh] flex-col items-center justify-center py-20 text-center">
+      <title>{`${t.notFound.title} | Elvyn Arnaud Realty`}</title>
+      <meta name="robots" content="noindex" />
       <p className="font-display text-7xl font-semibold text-brand">404</p>
       <h1 className="mt-4 font-display text-3xl font-semibold sm:text-4xl">{t.notFound.title}</h1>
       <p className="mt-3 max-w-md text-ink-muted">{t.notFound.text}</p>

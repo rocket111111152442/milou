@@ -8,7 +8,7 @@ type Props = { params: Promise<{ lang: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang: raw } = await params;
   const lang: Lang = isLang(raw) ? raw : "es";
-  return pageMetadata({ lang, route: "privacy", title: getDict(lang).privacy.title, description: lang === "es" ? "Cómo usamos los datos que nos envías." : "How we use the information you send us." });
+  return pageMetadata({ lang, route: "privacy", title: getDict(lang).privacy.title, description: lang === "es" ? "Política de privacidad de Elvyn Arnaud Realty Group: qué datos recopilamos, para qué los usamos, cuánto tiempo los conservamos y cómo ejercer sus derechos." : "Privacy policy of Elvyn Arnaud Realty Group: what data we collect, why we use it, how long we keep it and how to exercise your rights." });
 }
 
 export default async function Privacy({ params }: Props) {

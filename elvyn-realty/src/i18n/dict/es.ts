@@ -56,15 +56,15 @@ const es = {
     eyebrow: "Elvyn Arnaud Realty Group · El Realtor que Resuelve",
     title: "Propiedades en Cabrera, Río San Juan y la costa norte",
     subtitle:
-      "Compra, vende o invierte con quien conoce cada rincón de María Trinidad Sánchez. Desde solares frente al mar hasta proyectos llave en mano.",
+      "Compre, venda o invierta con quien conoce cada rincón de María Trinidad Sánchez. Desde solares frente al mar hasta proyectos llave en mano.",
     heroAlt: "Playa de aguas turquesa en la costa norte de República Dominicana",
-    searchTitle: "Encuentra tu propiedad",
+    searchTitle: "Encuentre su propiedad",
     quickTitle: "¿Qué estás buscando?",
     quick: {
       buy: { title: "Comprar", text: "Solares, villas, casas y apartamentos en venta." },
       rent: { title: "Alquilar", text: "Alquileres a largo plazo y vacacionales." },
       projects: { title: "Proyectos en construcción", text: "Unidades en planos y en construcción." },
-      sell: { title: "Vender tu propiedad", text: "Evaluación de precio y comercialización." },
+      sell: { title: "Vender su propiedad", text: "Evaluación de precio y comercialización." },
     },
     featuredTitle: "Propiedades destacadas",
     recentTitle: "Publicadas recientemente",
@@ -76,18 +76,18 @@ const es = {
     aboutTitle: "Una firma de Cabrera, al servicio de compradores locales y del exterior",
     aboutText:
       "Elvyn Arnaud Realty Group es una firma de Cabrera, María Trinidad Sánchez, especializada en el corredor Cabrera – Río San Juan. Acompañamos a compradores, vendedores e inversionistas —muchos de ellos dominicanos en el exterior e inversionistas extranjeros— desde la primera consulta hasta el traspaso.",
-    aboutCta: "Conoce a Elvyn",
+    aboutCta: "Conozca a Elvyn",
     servicesEyebrow: "Servicios",
     servicesTitle: "Todo el proceso, con una sola persona de contacto",
     trustTitle: "Cómo trabajamos",
     trust: [
-      { title: "Atención en español e inglés", text: "Respondemos en tu idioma, por WhatsApp, llamada o correo." },
+      { title: "Atención en español e inglés", text: "Respondemos en su idioma, por WhatsApp, llamada o correo." },
       { title: "Compra a distancia", text: "Videollamadas, videos y fotos actualizados para quienes viven fuera del país." },
       { title: "Procesos claros", text: "Revisión del título y del estado jurídico con abogado antes de cualquier pago." },
     ],
     catalogCount: (n: number) => `${n} propiedades publicadas en el catálogo`,
-    ctaTitle: "¿Hablamos de tu proyecto?",
-    ctaText: "Cuéntanos qué buscas o qué quieres vender. Elvyn te responde personalmente.",
+    ctaTitle: "¿Hablamos de su proyecto?",
+    ctaText: "Cuéntenos qué busca o qué quiere vender. Elvyn le responde personalmente.",
   },
   search: {
     operation: "Operación",
@@ -124,9 +124,9 @@ const es = {
     prev: "Anterior",
     next: "Siguiente",
     emptyTitle: "No encontramos propiedades con estos criterios",
-    emptyText: "Prueba a quitar algún filtro o a ampliar el presupuesto. También puedes contarnos qué buscas y te avisamos.",
+    emptyText: "Pruebe a quitar algún filtro o a ampliar el presupuesto. También puede contarnos qué busca y le avisamos.",
     errorTitle: "El catálogo no está disponible en este momento",
-    errorText: "Estamos teniendo problemas para consultar las propiedades. Inténtalo de nuevo en unos minutos o contáctanos directamente.",
+    errorText: "Estamos teniendo problemas para consultar las propiedades. Inténtelo de nuevo en unos minutos o contáctenos directamente.",
     priceNeedsOp: "El filtro de precio se aplica a propiedades en venta si no eliges operación.",
   },
   catalog: {
@@ -232,12 +232,12 @@ const es = {
   },
   contact: {
     title: "Contacto",
-    subtitle: "Estamos disponibles para resolver tus dudas sobre compra, venta, alquiler o desarrollo de proyectos inmobiliarios en República Dominicana.",
+    subtitle: "Estamos disponibles para resolver sus dudas sobre compra, venta, alquiler o desarrollo de proyectos inmobiliarios en República Dominicana.",
     direct: "Contacto directo",
     office: "Oficina",
     social: "Redes sociales",
-    formTitle: "Escríbenos",
-    hoursUnknown: "Atención por WhatsApp, teléfono o correo. Para visitas a la oficina, coordina antes tu cita.",
+    formTitle: "Escríbanos",
+    hoursUnknown: "Atención por WhatsApp, teléfono o correo. Para visitas a la oficina, coordine antes su cita.",
   },
   about: {
     title: "Elvyn Arnaud Realty Group",
@@ -251,7 +251,7 @@ const es = {
       "Acompaña a compradores en la búsqueda del inmueble y en cada detalle legal y financiero —con especial atención a dominicanos en el exterior y extranjeros— y a vendedores con tours virtuales, campañas digitales y una estrategia de precio.",
     ],
     quote:
-      "En Elvyn Arnaud Realty Group hacemos que comprar o vender tu propiedad sea un proceso seguro y claro. Con experiencia local y visión estratégica, conectamos a cada cliente con oportunidades de vida e inversión en María Trinidad Sánchez.",
+      "En Elvyn Arnaud Realty Group hacemos que comprar o vender su propiedad sea un proceso seguro y claro. Con experiencia local y visión estratégica, conectamos a cada cliente con oportunidades de vida e inversión en María Trinidad Sánchez.",
     areasTitle: "Zonas de trabajo",
     areasText: "Cabrera, Río San Juan, Nagua y el resto de la provincia María Trinidad Sánchez, en la costa norte. El catálogo incluye también propiedades en otras localidades de la región.",
     valuesTitle: "Nuestro compromiso",
@@ -329,7 +329,7 @@ const es = {
     ],
     faqTitle: "Preguntas frecuentes",
     faqDisclaimer:
-      "Información general preparada por la agencia (actualizada al 23/11/2026). No sustituye la asesoría de un abogado, contador o entidad financiera para tu caso concreto.",
+      "Información general preparada por la agencia (actualizada al 23/11/2026). No sustituye la asesoría de un abogado, contador o entidad financiera para su caso concreto.",
     faq: [
       { q: "¿Un extranjero o un dominicano que vive fuera puede comprar en RD?", a: "Sí. Los extranjeros tienen los mismos derechos de propiedad que los dominicanos. Se puede comprar a distancia con un poder notarial apostillado o legalizado en el consulado, y firmar documentos de forma remota." },
       { q: "¿Cómo sé que la propiedad está en regla?", a: "Se verifica que tenga Certificado de Título a nombre del vendedor, preferiblemente deslindado, y se solicita una Certificación de Estado Jurídico en el Registro de Títulos para confirmar que no tiene hipotecas, embargos ni oposiciones. También que el IPI y los servicios estén al día. Recomendamos que un abogado revise todo antes de pagar." },
@@ -342,15 +342,15 @@ const es = {
     ],
   },
   sell: {
-    title: "Vende tu propiedad con Elvyn Arnaud Realty Group",
+    title: "Venda su propiedad con Elvyn Arnaud Realty Group",
     subtitle: "Evaluación de precio, marketing profesional y acompañamiento hasta el cierre.",
     intro:
       "Cada propiedad es única y cada propietario tiene expectativas distintas. No nos limitamos a poner un letrero de «Se vende»: aplicamos una estrategia para vender en el menor tiempo posible y al mejor precio que permita el mercado.",
     pillars: [
-      { title: "Evaluación y precio", text: "Análisis comparativo de mercado sin costo para fijar un precio competitivo. Si necesitas un valor formal (por ejemplo, para un banco), se contrata una tasación." },
+      { title: "Evaluación y precio", text: "Análisis comparativo de mercado sin costo para fijar un precio competitivo. Si necesita un valor formal (por ejemplo, para un banco), se contrata una tasación." },
       { title: "Marketing profesional", text: "Fotografías profesionales, videos y recorridos virtuales, publicación en portales inmobiliarios, redes sociales y correo a compradores potenciales." },
-      { title: "Red de contactos", text: "Presentamos tu propiedad a compradores, agentes y corredores, y colaboramos con otros agentes para ampliar el alcance." },
-      { title: "Negociación y acompañamiento legal", text: "Negociamos las condiciones defendiendo tus intereses y te acompañamos en todo el proceso documental." },
+      { title: "Red de contactos", text: "Presentamos su propiedad a compradores, agentes y corredores, y colaboramos con otros agentes para ampliar el alcance." },
+      { title: "Negociación y acompañamiento legal", text: "Negociamos las condiciones defendiendo sus intereses y le acompañamos en todo el proceso documental." },
     ],
     docsTitle: "Documentos que necesitarás",
     docs: [
@@ -361,7 +361,7 @@ const es = {
       "Fotos de la propiedad.",
     ],
     docsNote: "Si la propiedad tiene hipoteca, su cancelación se coordina en el cierre.",
-    formTitle: "Solicita una evaluación",
+    formTitle: "Solicite una evaluación",
   },
   privacy: {
     title: "Privacidad y uso de datos",
@@ -378,7 +378,7 @@ const es = {
   },
   notFound: {
     title: "Página no encontrada",
-    text: "La página que buscas no existe o cambió de dirección.",
+    text: "La página que busca no existe o cambió de dirección.",
     home: "Ir al inicio",
     catalog: "Ver propiedades",
   },
@@ -389,7 +389,7 @@ const es = {
   chat: {
     open: "Abrir el asistente",
     title: "Realty",
-    launcher: "Habla con Realty",
+    launcher: "Hable con Realty",
     subtitle: "Asistente virtual · Elvyn Arnaud Realty",
     close: "Cerrar el asistente",
     minimize: "Minimizar",

@@ -43,10 +43,13 @@ export function href(lang: Lang, key: RouteKey, rest?: string, query?: URLSearch
 
 /** Equivalent URL in the other language for the language switcher (internal pathname in). */
 export function switchLangPath(internalPath: string, to: Lang): string {
-  // internalPath: /es/propiedad/slug or /en/propiedad/slug
+  // internalPath: /es/propiedad/slug, or the public English path /en/property/slug (English slugs)
   const parts = internalPath.split("/").filter(Boolean);
   const rest = parts.slice(1);
-  if (to === "es") return "/" + rest.join("/");
+  if (to === "es") {
+    if (rest[0] && EN_TO_INTERNAL[rest[0]]) rest[0] = EN_TO_INTERNAL[rest[0]];
+    return "/" + rest.join("/");
+  }
   if (rest[0] && INTERNAL_TO_EN[rest[0]]) rest[0] = INTERNAL_TO_EN[rest[0]];
   return "/en" + (rest.length ? "/" + rest.join("/") : "");
 }
