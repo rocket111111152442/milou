@@ -160,17 +160,22 @@ const pron = (g: Group | null) => (g === "villa" ? { o: "la", a: "a" } : { o: "l
 
 /** Budget ranges shown as buttons (apartments: Elvyn's ranges; the others are proposals to validate). */
 type Range = { min: number | null; max: number | null };
-/** Budget ranges in US dollars. Sale ranges given by Elvyn on 09/12/2026; rent ranges are a proposal. */
+/** Budget ranges in US dollars, given by Elvyn on 09/12/2026. */
 export const BUDGET_RANGES: Record<string, Range[]> = {
   apartment: [{ min: 45_000, max: 99_999 }, { min: 100_000, max: 199_999 }, { min: 200_000, max: null }],
   villa: [{ min: 70_000, max: 149_999 }, { min: 150_000, max: 249_999 }, { min: 250_000, max: 399_999 }, { min: 400_000, max: null }],
   land: [{ min: 10_000, max: 25_000 }, { min: 25_001, max: 50_000 }, { min: 50_001, max: 99_999 }, { min: 100_000, max: null }],
   commercial: [{ min: 10_000, max: 99_999 }, { min: 100_000, max: null }],
-  rent: [{ min: null, max: 1_000 }, { min: 1_000, max: 2_000 }, { min: 2_000, max: null }],
+  rent: [{ min: 300, max: 1_000 }, { min: 1_001, max: null }],
 };
 /** Rounded RD$ per US$ used only to show the ranges in pesos (the search converts with the catalogue's own rate). */
 export const DOP_PER_USD = 60;
-const toDop = (n: number | null) => (n == null ? null : Math.round((n * DOP_PER_USD) / 50_000) * 50_000 || Math.round(n * DOP_PER_USD));
+const toDop = (n: number | null) => {
+  if (n == null) return null;
+  const v = n * DOP_PER_USD;
+  const step = v >= 1_000_000 ? 50_000 : 1_000;
+  return Math.round(v / step) * step;
+};
 
 function rangeLabel(r: Range, cur: "USD" | "DOP", rent: boolean): T {
   const sym = cur === "DOP" ? "RD$" : "US$";
