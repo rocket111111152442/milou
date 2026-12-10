@@ -1,33 +1,55 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { FilmButton } from "./Film";
-import { Icon } from "./Icons";
+import { PaperPhones } from "./PaperPhones";
+
+type PaperKind = "mail" | "agenda" | "notes";
+type Placement = readonly [x: number, y: number, tilt: number, size: number, layer: number];
+
+function paper(
+  id: string, from: string, detail: string, meta: string, tone: string,
+  desktop: Placement, mobile?: Placement,
+) {
+  return { id, from, detail, meta, tone, desktop, mobile };
+}
 
 const groups = [
-  { title: "Messages", icon: Icon.Inbox, color: "lilac", notes: [
-    { id: "sophie", from: "Sophie Martin", detail: "Un créneau pour jeudi ?", tone: "pink", x: 14, y: 23, mx: 23, my: 13, tilt: -9 },
-    { id: "atelier", from: "Atelier Lumen", detail: "Retour sur la proposition", tone: "lilac", x: 87, y: 74, mx: 76, my: 83, tilt: 9 },
-    { id: "karim", from: "Karim B.", detail: "Compte rendu de réunion", tone: "mint", x: 34, y: 86, tilt: 5 },
+  { kind: "mail", title: "Messages", notes: [
+    paper("sophie", "Sophie Martin", "Un créneau pour jeudi ?", "08:42", "pink", [15, 20, -16, 1.18, 9], [24, 10, -15, 1.13, 8]),
+    paper("atelier", "Atelier Lumen", "Retour sur la proposition", "08:38", "lilac", [89, 76, 14, 1.05, 8], [78, 84, 14, 1.06, 8]),
+    paper("karim", "Karim B.", "Compte rendu de réunion", "08:29", "mint", [27, 89, 12, .93, 6]),
+    paper("hugo", "Hugo", "Tu as reçu le brief ?", "08:16", "blue", [80, 18, -21, .84, 4], [58, 5, 14, .8, 2]),
+    paper("emma", "Emma", "Les fichiers sont prêts", "07:58", "pink", [2, 66, -25, .89, 4]),
+    paper("compta", "La compta", "Le reçu de novembre", "Hier", "paper", [6, 15, 18, .9, 3]),
+    paper("camille", "Camille", "On fait le point ?", "Hier", "yellow", [95, 46, -18, .97, 5], [93, 75, -22, .83, 3]),
+    paper("paul", "Paul", "Merci pour ton retour", "Hier", "paper", [45, 5, 17, .82, 4]),
   ] },
-  { title: "Agenda", icon: Icon.Calendar, color: "blue", notes: [
-    { id: "chef", from: "Le chef", detail: "Point d’équipe à 9 h 30", tone: "blue", x: 83, y: 26, mx: 77, my: 13, tilt: 9 },
-    { id: "client", from: "Client Dumas", detail: "Rendez-vous à 14 h", tone: "lilac", x: 13, y: 70, mx: 23, my: 83, tilt: -8 },
-    { id: "equipe", from: "L’équipe", detail: "Vendredi · présentation", tone: "pink", x: 56, y: 13, tilt: -6 },
+  { kind: "agenda", title: "Agenda", notes: [
+    paper("cafe", "Café avec Alex", "Au café du coin", "08:45", "paper", [33, 11, -14, .74, 5]),
+    paper("chef", "Le chef", "Point d’équipe", "09:30", "blue", [88, 25, 18, 1.13, 9], [77, 13, 16, 1.06, 7]),
+    paper("planning", "Planning équipe", "Revoir la semaine", "10:30", "mint", [99, 32, -8, 1.03, 3], [3, 21, 17, .75, 2]),
+    paper("design", "Revue design", "Avec l’équipe créa", "11:30", "pink", [2, 37, 10, .87, 4]),
+    paper("client", "Client Dumas", "Rendez-vous", "14:00", "lilac", [14, 72, -12, 1.13, 10], [24, 83, -15, 1.14, 9]),
+    paper("equipe", "L’équipe", "Présentation", "15:00", "pink", [60, 10, -8, .91, 5]),
+    paper("atelier-rdv", "Atelier Lumen", "Visio de suivi", "16:00", "blue", [70, 89, -20, .86, 6], [57, 92, -13, .74, 3]),
+    paper("cal-course", "Cours de sport", "Penser au sac", "18:00", "yellow", [3, 92, 21, .96, 4]),
   ] },
-  { title: "À faire", icon: Icon.Tasks, color: "yellow", notes: [
-    { id: "maman", from: "Maman", detail: "Tu m’appelles ce soir ?", tone: "yellow", x: 15, y: 47, mx: 25, my: 25, tilt: 6 },
-    { id: "banque", from: "La banque", detail: "Facture à régler", tone: "mint", x: 86, y: 52, mx: 75, my: 25, tilt: -9 },
-    { id: "lea", from: "Léa", detail: "Penser au dossier client", tone: "yellow", x: 66, y: 88, tilt: -7 },
+  { kind: "notes", title: "Bloc-notes", notes: [
+    paper("maman", "Maman", "Tu m’appelles ce soir ?", "Ce soir", "yellow", [13, 43, 13, 1.15, 10], [31, 24, 13, 1.05, 10]),
+    paper("banque", "La banque", "Régler la facture", "Aujourd’hui", "mint", [86, 52, -14, 1.15, 10], [73, 23, -16, 1.12, 9]),
+    paper("lea", "Léa", "Préparer le dossier client", "À faire", "yellow", [62, 96, -12, 1.07, 9], [14, 74, 19, .79, 2]),
+    paper("commande", "Fournisseur", "Suivre la livraison", "À faire", "paper", [16, 58, -19, .8, 7]),
+    paper("devis", "Devis", "Relire avant envoi", "À faire", "peach", [97, 65, 23, .88, 4]),
+    paper("liste", "Liste du matin", "Envoyer les pièces", "Aujourd’hui", "blue", [93, 12, 8, .88, 3]),
+    paper("cadeau", "Anniversaire", "Trouver une idée", "Cette semaine", "peach", [13, 96, -16, .88, 4], [96, 93, 19, .79, 4]),
+    paper("appel", "Rappel", "Appeler l’atelier", "À faire", "lilac", [96, 87, -22, .86, 6]),
   ] },
 ] as const;
 
-const scattered = groups.flatMap((group) => [...group.notes]);
-const arrivalOrder = ["maman", "sophie", "chef", "karim", "client", "banque", "atelier", "equipe", "lea"];
-const confetti = [
-  [7, 13, 48, "pink"], [24, 14, -26, "blue"], [41, 15, 20, "yellow"], [68, 11, 62, "pink"],
-  [94, 14, 40, "blue"], [5, 55, -32, "lilac"], [23, 61, 30, "pink"], [77, 63, -40, "yellow"],
-  [91, 66, 52, "mint"], [7, 90, -42, "blue"], [45, 84, -22, "lilac"], [80, 93, 38, "pink"],
-] as const;
+// Alterne les destinations pour montrer les trois écrans se remplir ensemble.
+const scattered = groups[0].notes.flatMap((_, index) =>
+  groups.map(({ kind, notes }) => ({ ...notes[index], kind })),
+);
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 const ease = (value: number) => value * value * (3 - 2 * value);
@@ -72,12 +94,14 @@ export function PaperStory({ destination, signedIn }: { destination: string; sig
   const arrival = useRef<HTMLDivElement>(null);
   const flying = useRef(new Map<string, HTMLDivElement>());
   const slots = useRef(new Map<string, HTMLDivElement>());
+  const mobileTargets = useRef(new Map<PaperKind, HTMLButtonElement>());
   const sound = useRef<PaperSound | null>(null);
   const audible = useRef(false);
   const soundIntent = useRef(false);
   const [soundOn, setSoundOn] = useState(false);
   const [soundError, setSoundError] = useState(false);
   const [sorted, setSorted] = useState(false);
+  const [settled, setSettled] = useState(false);
   const [reduced, setReduced] = useState(false);
 
   async function toggleSound() {
@@ -112,12 +136,18 @@ export function PaperStory({ destination, signedIn }: { destination: string; sig
     const canvas = stage.current;
     if (!story || !canvas) return;
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    type Flight = { node: HTMLDivElement; slot: HTMLDivElement; dx: number; dy: number; sx: number; sy: number; start: number; end: number; tilt: number };
+    const mobile = window.matchMedia("(max-width: 700px)");
+    type Flight = {
+      node: HTMLDivElement; slot: HTMLDivElement; dx: number; dy: number;
+      sx: number; sy: number; start: number; end: number; tilt: number; tab: HTMLButtonElement | null;
+    };
     let flights: Flight[] = [];
+    let staticSlots: HTMLDivElement[] = [];
     let needsLayout = true;
     let frame = 0;
     let previous = -1;
     let wasSorted = false;
+    let wasSettled = false;
     let active = true;
 
     function render() {
@@ -127,18 +157,27 @@ export function PaperStory({ destination, signedIn }: { destination: string; sig
       const stageBox = canvas.getBoundingClientRect();
       const progress = clamp((stageBox.top - trackBox.top) / Math.max(1, trackBox.height - stageBox.height));
       if (needsLayout) {
-        flights = scattered.flatMap((note) => {
+        staticSlots = [];
+        flights = scattered.flatMap((note, index) => {
           const node = flying.current.get(note.id);
-          const target = slots.current.get(note.id);
-          if (!node || !target || !target.offsetWidth) return [];
+          const slot = slots.current.get(note.id);
+          if (!node || !slot) return [];
+          if (!node.offsetWidth) {
+            staticSlots.push(slot);
+            return [];
+          }
+          const tab = mobileTargets.current.get(note.kind);
+          const target = slot.offsetWidth ? slot : tab;
+          if (!target?.offsetWidth) return [];
           const box = target.getBoundingClientRect();
-          const order = arrivalOrder.indexOf(note.id);
-          const start = 0.16 + order * 0.051;
+          const start = 0.13 + index * 0.021;
+          const placement = mobile.matches && note.mobile ? note.mobile : note.desktop;
           return [{
-            node, slot: target, dx: box.left + box.width / 2 - stageBox.left - node.offsetLeft,
+            node, slot, dx: box.left + box.width / 2 - stageBox.left - node.offsetLeft,
             dy: box.top + box.height / 2 - stageBox.top - node.offsetTop,
-            sx: box.width / node.offsetWidth, sy: box.height / node.offsetHeight,
-            start, end: start + 0.27, tilt: note.tilt,
+            sx: Math.min(box.width / node.offsetWidth, target === tab ? .57 : 3),
+            sy: Math.min(box.height / node.offsetHeight, target === tab ? .38 : 3),
+            start, end: start + 0.215, tilt: placement[2], tab: target === tab ? tab : null,
           }];
         });
         needsLayout = false;
@@ -148,9 +187,8 @@ export function PaperStory({ destination, signedIn }: { destination: string; sig
       const introGone = step(progress, 0.05, 0.27);
       canvas.style.setProperty("--intro-opacity", String(1 - introGone));
       canvas.style.setProperty("--intro-shift", `${-58 * introGone}px`);
-      canvas.style.setProperty("--dock-opacity", String(step(progress, 0.29, 0.64)));
+      canvas.style.setProperty("--dock-opacity", String(step(progress, 0.23, 0.53)));
       canvas.style.setProperty("--paper-progress", String(progress));
-      canvas.style.setProperty("--confetti-shift", `${70 * progress}px`);
 
       let beats = 0;
       for (const [index, flight] of flights.entries()) {
@@ -158,20 +196,31 @@ export function PaperStory({ destination, signedIn }: { destination: string; sig
         const arc = Math.sin(t * Math.PI);
         const docked = progress >= flight.end;
         flight.node.dataset.docked = String(docked);
+        flight.node.dataset.moving = String(t > 0 && t < 1);
         flight.slot.dataset.docked = String(docked);
         flight.node.style.setProperty("--flight-x", `${flight.dx * t}px`);
-        flight.node.style.setProperty("--flight-y", `${flight.dy * t - arc * (68 + index * 3)}px`);
+        flight.node.style.setProperty("--flight-y", `${flight.dy * t - arc * (48 + (index % 7) * 11)}px`);
         flight.node.style.setProperty("--flight-tilt", `${flight.tilt * (1 - t) + arc * (index % 2 ? 8 : -8)}deg`);
         flight.node.style.setProperty("--flight-turn", `${arc * (index % 2 ? 42 : -42)}deg`);
         flight.node.style.setProperty("--flight-scale-x", String(1 + arc * 0.035 + (flight.sx - 1) * t));
         flight.node.style.setProperty("--flight-scale-y", String(1 + arc * 0.035 + (flight.sy - 1) * t));
-        if (previous >= 0 && previous < flight.end && docked && progress - previous < 0.3
-          && audible.current && sound.current) tick(sound.current, beats++ * 0.033, index);
+        if (previous >= 0 && previous < flight.end && docked && progress - previous < 0.3) {
+          if (audible.current && sound.current) tick(sound.current, beats++ * 0.027, index);
+          flight.tab?.animate([
+            { transform: "scale(1)" }, { transform: "scale(1.09)" }, { transform: "scale(1)" },
+          ], { duration: 240, easing: "ease-out" });
+        }
       }
+      for (const slot of staticSlots) slot.dataset.docked = String(progress >= 0.82);
       const nowSorted = progress >= 0.27;
       if (nowSorted !== wasSorted) {
         wasSorted = nowSorted;
         setSorted(nowSorted);
+      }
+      const nowSettled = progress >= 0.84;
+      if (nowSettled !== wasSettled) {
+        wasSettled = nowSettled;
+        setSettled(nowSettled);
       }
       previous = progress;
     }
@@ -181,6 +230,10 @@ export function PaperStory({ destination, signedIn }: { destination: string; sig
     const observer = new ResizeObserver(relayout);
     observer.observe(canvas);
     if (arrival.current) observer.observe(arrival.current);
+    const tabsObserver = new MutationObserver(relayout);
+    if (arrival.current) tabsObserver.observe(arrival.current, {
+      attributes: true, attributeFilter: ["data-paper-active"], subtree: true,
+    });
     media.addEventListener("change", preference);
     window.addEventListener("scroll", queue, { passive: true });
     window.addEventListener("resize", relayout);
@@ -189,6 +242,7 @@ export function PaperStory({ destination, signedIn }: { destination: string; sig
     return () => {
       active = false;
       observer.disconnect();
+      tabsObserver.disconnect();
       media.removeEventListener("change", preference);
       window.removeEventListener("scroll", queue);
       window.removeEventListener("resize", relayout);
@@ -200,10 +254,6 @@ export function PaperStory({ destination, signedIn }: { destination: string; sig
     <section ref={track} className="paper-story" aria-labelledby="paper-title">
       <span id="comment" className="paper-story-anchor" aria-hidden="true" />
       <div ref={stage} className="paper-stage">
-        <div className="paper-speckles" aria-hidden="true">
-          {confetti.map(([x, y, angle, color]) => <i key={x} className={`paper-speck paper-tone-${color}`}
-            style={{ "--speck-x": `${x}%`, "--speck-y": `${y}%`, "--speck-angle": `${angle}deg` } as CSSProperties} />)}
-        </div>
         <div className="paper-hero-copy" inert={sorted && !reduced} aria-hidden={sorted && !reduced}>
           <h1 id="paper-title">Votre journée,<br /><em>en clair.</em></h1>
           <p>Vos messages, vos rendez-vous et vos tâches.<br className="paper-desktop-break" /> Waverti organise la suite, vous gardez la main.</p>
@@ -213,36 +263,36 @@ export function PaperStory({ destination, signedIn }: { destination: string; sig
           </div>
           {!signedIn && <p className="paper-account-note">Gratuit pour commencer · Sans carte bancaire</p>}
         </div>
-        <div ref={arrival} className="paper-arrival" aria-hidden={!sorted && !reduced}>
+        <div ref={arrival} className={`paper-arrival${settled || reduced ? " is-interactive" : ""}`}
+          inert={!sorted && !reduced} aria-hidden={!sorted && !reduced}>
           <div className="paper-arrival-heading">
             <h2>Tout à sa place.</h2>
             <p>Les messages à lire, les rendez-vous et les prochaines actions.</p>
           </div>
-          <div className="paper-dock">
-            {groups.map(({ title, icon: Glyph, color, notes }) => <section className={`paper-tray paper-tone-${color}`} key={title} aria-label={title}>
-              <h3><span className="paper-tray-icon"><Glyph /></span>{title}</h3>
-              <div className="paper-tray-notes">
-                {notes.map((note) => <div key={note.id} ref={(node) => {
-                  if (node) slots.current.set(note.id, node); else slots.current.delete(note.id);
-                }} className={`paper-slot paper-tone-${note.tone}${"mx" in note ? "" : " paper-desktop-note"}`}>
-                  <div className="paper-card-surface"><strong>{note.from}</strong><span>{note.detail}</span></div>
-                </div>)}
-              </div>
-            </section>)}
-          </div>
+          <PaperPhones groups={groups} interactive={settled || reduced} attachSlot={(id, node) => {
+            if (node) slots.current.set(id, node); else slots.current.delete(id);
+          }} attachMobileTarget={(kind, node) => {
+            if (node) mobileTargets.current.set(kind, node); else mobileTargets.current.delete(kind);
+          }} />
           <p className="paper-dock-caption">Aperçu illustratif</p>
         </div>
         <div className="paper-scatter" aria-hidden="true">
-          {scattered.map((note, index) => <div key={note.id} ref={(node) => {
-            if (node) flying.current.set(note.id, node); else flying.current.delete(note.id);
-          }} className={`paper-flight paper-tone-${note.tone}${"mx" in note ? "" : " paper-desktop-note"}`}
-            style={{
-              "--start-x": `${note.x}%`, "--start-y": `${note.y}%`,
-              "--mobile-x": `${"mx" in note ? note.mx : note.x}%`, "--mobile-y": `${"my" in note ? note.my : note.y}%`,
-              "--start-tilt": `${note.tilt}deg`, "--entry-delay": `${index * 32}ms`,
-            } as CSSProperties}>
-            <div className="paper-card-surface"><strong>{note.from}</strong><span>{note.detail}</span></div>
-          </div>)}
+          {scattered.map((note, index) => {
+            const [x, y, tilt, size, layer] = note.desktop;
+            const [mx, my, mt, ms, ml] = note.mobile ?? note.desktop;
+            return <div key={note.id} ref={(node) => {
+              if (node) flying.current.set(note.id, node); else flying.current.delete(note.id);
+            }} className={`paper-flight paper-slip-${note.kind} paper-tone-${note.tone}${note.mobile ? "" : " paper-desktop-note"}`}
+              style={{
+                "--start-x": `${x}%`, "--start-y": `${y}%`, "--desktop-tilt": `${tilt}deg`,
+                "--desktop-size": size, "--desktop-layer": layer,
+                "--mobile-x": `${mx}%`, "--mobile-y": `${my}%`, "--mobile-tilt": `${mt}deg`,
+                "--mobile-size": ms, "--mobile-layer": ml, "--entry-delay": `${index * 17}ms`,
+              } as CSSProperties}>
+              <div className="paper-card-surface"><strong>{note.from}</strong><span>{note.detail}</span>
+                <small>{note.meta}</small></div>
+            </div>;
+          })}
         </div>
         <div className="paper-stage-controls">
           <a className="paper-scroll-cue" href={sorted || reduced ? "#fonctionnalites" : "#comment"}><Arrow down />{sorted || reduced ? "Découvrir les fonctions" : "Voir les post-it se ranger"}</a>
