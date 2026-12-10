@@ -101,6 +101,7 @@ export const profiles = pgTable("profiles", {
   audioRecording: boolean("audio_recording").notNull().default(false),
   onboardingStep: text("onboarding_step"),
   onboardingCompletedAt: timestamp("onboarding_completed_at", { withTimezone: true }),
+  launchFilmSeen: boolean("launch_film_seen").notNull().default(false),
   updatedAt: updatedAt(),
 });
 

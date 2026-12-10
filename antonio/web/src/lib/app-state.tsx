@@ -10,6 +10,7 @@ import { api, queryClient } from "./api";
 export interface Me {
   user: { id: string; email: string; displayName: string; role: string; orgId: string };
   onboardingCompleted: boolean;
+  launchFilmSeen: boolean;
   assistantName: string;
   engine: "openai" | "demo";
   voiceAvailable: boolean;

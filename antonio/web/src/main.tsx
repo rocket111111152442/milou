@@ -6,6 +6,7 @@ import { MotionConfig } from "motion/react";
 import { queryClient } from "./lib/api";
 import { AppStateProvider, useMe } from "./lib/app-state";
 import { Shell } from "./components/Shell";
+import { FilmProvider, FilmWelcome } from "./components/Film";
 import { Loading } from "./components/ui";
 import { Workspace } from "./pages/Workspace";
 import { LoginPage, RegisterPage } from "./pages/Auth";
@@ -27,7 +28,7 @@ function Guard({ children, allowOnboarding }: { children: ReactNode; allowOnboar
   if (me.isLoading) return <Loading />;
   if (me.isError || !me.data) return <Navigate to="/connexion" replace state={{ from: loc.pathname }} />;
   if (!me.data.onboardingCompleted && !allowOnboarding && loc.pathname !== "/connexions") return <Navigate to="/bienvenue" replace />;
-  return <>{children}</>;
+  return <><FilmWelcome userId={me.data.user.id} seen={me.data.launchFilmSeen} />{children}</>;
 }
 
 const inShell = (el: ReactNode) => (
@@ -80,7 +81,9 @@ createRoot(document.getElementById("root")!).render(
       <MotionConfig reducedMotion="user">
         <BrowserRouter>
           <AppStateProvider>
-            <App />
+            <FilmProvider>
+              <App />
+            </FilmProvider>
           </AppStateProvider>
         </BrowserRouter>
       </MotionConfig>

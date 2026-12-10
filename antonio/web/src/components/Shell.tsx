@@ -6,6 +6,7 @@ import { formatCreditsFromMicros, type ConnectionDTO, type ViewId } from "@anton
 import { api, queryClient } from "../lib/api";
 import { useApp, useMe, useRealtime } from "../lib/app-state";
 import { Icon } from "./Icons";
+import { FilmButton } from "./Film";
 
 export const VIEW_PATHS: Record<ViewId, string> = { workspace: "/app", briefing: "/point", inbox: "/messages", agenda: "/agenda", tasks: "/taches", approvals: "/validations", history: "/historique", templates: "/modeles", rules: "/regles", connections: "/connexions", settings: "/profil", usage: "/consommation", clients: "/clients" };
 
@@ -97,6 +98,11 @@ export function Shell({ children }: { children: ReactNode }) {
       <Icon.Gauge /><span>Crédit IA</span><strong>{credit}</strong>
     </NavLink>
   );
+  const filmButton = (
+    <FilmButton className="nav-item film-nav-button">
+      <span className="nav-icon"><Icon.Video /></span><span className="nav-label">Revoir le film</span>
+    </FilmButton>
+  );
 
   return (
     <div className={`shell studio-shell app-shell ${loc.pathname === "/app" ? "is-workspace" : ""}`}>
@@ -109,6 +115,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="nav-group">{primary.map(link)}</div>
           {group("Votre journée", work)}
           {group("Personnaliser", tune)}
+          <div className="nav-group">{filmButton}</div>
         </nav>
         <div className="sidebar-foot">
           {creditLink}
@@ -188,6 +195,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 {group("Votre journée", work)}
                 {group("Personnaliser", tune)}
                 {group("Compte", account)}
+                {filmButton}
                 {creditLink}
                 <div className="sheet-foot"><span className="tiny muted">{me.data?.user.email}</span><button className="btn ghost small" onClick={() => logout.mutate()}>Se déconnecter</button></div>
               </div>
