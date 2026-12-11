@@ -7,6 +7,7 @@ import { api, queryClient } from "../lib/api";
 import { useApp, useMe, useRealtime } from "../lib/app-state";
 import { Icon } from "./Icons";
 import { FilmButton } from "./Film";
+import "../assistant-home.css";
 
 export const VIEW_PATHS: Record<ViewId, string> = { workspace: "/app", briefing: "/point", inbox: "/messages", agenda: "/agenda", tasks: "/taches", approvals: "/validations", history: "/historique", templates: "/modeles", rules: "/regles", connections: "/connexions", settings: "/profil", usage: "/consommation", clients: "/clients" };
 

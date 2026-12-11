@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
 import { BrandMark } from "../components/Shell";
-import { FilmButton } from "../components/Film";
+import { FilmButton, FilmWelcome } from "../components/Film";
 import { Icon } from "../components/Icons";
 import { LandingFilm } from "../components/LandingFilm";
 import { PaperStory } from "../components/PaperStory";
@@ -69,6 +69,7 @@ export function LandingPage() {
   }, [hash]);
 
   return <div className="paper-page">
+    <FilmWelcome userId={me.data?.user.id} seen={me.data?.launchFilmSeen} ready={!me.isPending} />
     <a className="paper-skip" href="#contenu">Aller au contenu</a>
     <header className="paper-header">
       <div className="paper-nav">
