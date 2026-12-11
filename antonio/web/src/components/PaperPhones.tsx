@@ -152,6 +152,7 @@ export function PaperPhones({ groups, attachSlot, attachMobileTarget, interactiv
             <header className="paper-phone-app-heading">
               <div className="paper-phone-app-icon"><Glyph width={17} height={17} /></div>
               <h3>{name}</h3>
+              <span className="paper-phone-ready" aria-hidden="true"><Icon.Check width={13} height={13} /></span>
             </header>
             <Contents notes={notes} attachSlot={attachSlot} />
             <div className="paper-phone-home" aria-hidden="true" />

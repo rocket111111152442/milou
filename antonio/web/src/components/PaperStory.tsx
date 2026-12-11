@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import { FilmButton } from "./Film";
 import { PaperPhones } from "./PaperPhones";
+import "../paper-story-motion.css";
 
 type PaperKind = "mail" | "agenda" | "notes";
 type Placement = readonly [x: number, y: number, tilt: number, size: number, layer: number];
@@ -55,6 +56,31 @@ const clamp = (value: number) => Math.min(1, Math.max(0, value));
 const ease = (value: number) => value * value * (3 - 2 * value);
 const step = (value: number, start: number, end: number) => ease(clamp((value - start) / (end - start)));
 
+const laneFor = { mail: 0, agenda: 1, notes: 2 } as const;
+const settledAt = .93;
+
+function flightTiming(index: number, mobile: boolean) {
+  const row = Math.floor(index / groups.length);
+  const group = index % groups.length;
+  const lift = .035 + row * .011 + group * .017;
+  const gathered = .31 + row * .01 + group * .012;
+  const start = .385 + row * .035 + group * .03;
+  return { lift, gathered, start, end: start + (mobile ? .20 : .225) };
+}
+
+// Les points d’arrivée restent fixes quand les téléphones pivotent en entrant.
+function layoutCenter(node: HTMLElement, stage: HTMLElement) {
+  let x = node.offsetWidth / 2;
+  let y = node.offsetHeight / 2;
+  for (let current: HTMLElement | null = node; current && current !== stage;) {
+    const parent: HTMLElement | null = current.offsetParent as HTMLElement | null;
+    x += current.offsetLeft + (parent && parent !== stage ? parent.clientLeft : 0);
+    y += current.offsetTop + (parent && parent !== stage ? parent.clientTop : 0);
+    current = parent;
+  }
+  return { x, y };
+}
+
 interface PaperSound { context: AudioContext; buffer: AudioBuffer }
 
 function buildPaperSound(): PaperSound {
@@ -91,7 +117,9 @@ function Arrow({ down = false }: { down?: boolean }) {
 export function PaperStory({ destination, signedIn }: { destination: string; signedIn: boolean }) {
   const track = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const finish = useRef<HTMLSpanElement>(null);
   const arrival = useRef<HTMLDivElement>(null);
+  const progressText = useRef<HTMLSpanElement>(null);
   const flying = useRef(new Map<string, HTMLDivElement>());
   const slots = useRef(new Map<string, HTMLDivElement>());
   const mobileTargets = useRef(new Map<PaperKind, HTMLButtonElement>());
@@ -103,6 +131,41 @@ export function PaperStory({ destination, signedIn }: { destination: string; sig
   const [sorted, setSorted] = useState(false);
   const [settled, setSettled] = useState(false);
   const [reduced, setReduced] = useState(false);
+  const guidedScroll = useRef<AbortController | null>(null);
+
+  function followStory(event: MouseEvent<HTMLAnchorElement>) {
+    const end = finish.current;
+    if (!end || settled || reduced || window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    const origin = window.scrollY;
+    const margin = Number.parseFloat(getComputedStyle(end).scrollMarginTop) || 0;
+    const distance = end.getBoundingClientRect().top - margin;
+    if (distance < 24) return;
+
+    event.preventDefault();
+    guidedScroll.current?.abort();
+    const controller = new AbortController();
+    guidedScroll.current = controller;
+    const duration = Math.min(2950, Math.max(900, distance * 1.55));
+    let frame = 0;
+    let start: number | undefined;
+    const cancel = () => controller.abort();
+    const abortOptions = { once: true, passive: true, signal: controller.signal };
+    window.addEventListener("wheel", cancel, abortOptions);
+    window.addEventListener("touchstart", cancel, abortOptions);
+    window.addEventListener("pointerdown", cancel, abortOptions);
+    window.addEventListener("keydown", cancel, abortOptions);
+    controller.signal.addEventListener("abort", () => cancelAnimationFrame(frame), { once: true });
+
+    function advance(time: number) {
+      start ??= time;
+      const position = clamp((time - start) / duration);
+      window.scrollTo({ top: origin + distance * ease(position), behavior: "instant" });
+      if (position < 1) frame = requestAnimationFrame(advance);
+      else controller.abort();
+    }
+    frame = requestAnimationFrame(advance);
+  }
 
   async function toggleSound() {
     soundIntent.current = !soundIntent.current;
@@ -125,6 +188,7 @@ export function PaperStory({ destination, signedIn }: { destination: string; sig
   }
 
   useEffect(() => () => {
+    guidedScroll.current?.abort();
     soundIntent.current = false;
     audible.current = false;
     if (sound.current) void sound.current.context.close().catch(() => {});
@@ -139,13 +203,16 @@ export function PaperStory({ destination, signedIn }: { destination: string; sig
     const mobile = window.matchMedia("(max-width: 700px)");
     type Flight = {
       node: HTMLDivElement; slot: HTMLDivElement; dx: number; dy: number;
-      sx: number; sy: number; start: number; end: number; tilt: number; tab: HTMLButtonElement | null;
+      gatherX: number; gatherY: number; gatherTilt: number; drift: number;
+      sx: number; sy: number; lift: number; gathered: number; start: number; end: number;
+      tilt: number; tab: HTMLButtonElement | null; lane: number; order: number;
     };
     let flights: Flight[] = [];
-    let staticSlots: HTMLDivElement[] = [];
+    let staticSlots: { node: HTMLDivElement; end: number; lane: number }[] = [];
     let needsLayout = true;
     let frame = 0;
     let previous = -1;
+    let previousCount = -1;
     let wasSorted = false;
     let wasSettled = false;
     let active = true;
@@ -162,62 +229,98 @@ export function PaperStory({ destination, signedIn }: { destination: string; sig
           const node = flying.current.get(note.id);
           const slot = slots.current.get(note.id);
           if (!node || !slot) return [];
+          const lane = laneFor[note.kind];
+          const timing = flightTiming(index, mobile.matches);
           if (!node.offsetWidth) {
-            staticSlots.push(slot);
+            staticSlots.push({ node: slot, end: timing.end, lane });
             return [];
           }
           const tab = mobileTargets.current.get(note.kind);
           const target = slot.offsetWidth ? slot : tab;
           if (!target?.offsetWidth) return [];
-          const box = target.getBoundingClientRect();
-          const start = 0.13 + index * 0.021;
+          const point = layoutCenter(target, canvas);
+          const row = Math.floor(index / groups.length);
+          const compact = mobile.matches;
+          const xLane = compact ? .24 + lane * .26 : .22 + lane * .28;
+          const spread = (row - 3.5) * (compact ? 5 : 13);
+          const drift = (row % 2 ? 1 : -1) * (compact ? 14 + row : 31 + row * 4);
           const placement = mobile.matches && note.mobile ? note.mobile : note.desktop;
           return [{
-            node, slot, dx: box.left + box.width / 2 - stageBox.left - node.offsetLeft,
-            dy: box.top + box.height / 2 - stageBox.top - node.offsetTop,
-            sx: Math.min(box.width / node.offsetWidth, target === tab ? .57 : 3),
-            sy: Math.min(box.height / node.offsetHeight, target === tab ? .38 : 3),
-            start, end: start + 0.215, tilt: placement[2], tab: target === tab ? tab : null,
+            node, slot, dx: point.x - node.offsetLeft, dy: point.y - node.offsetTop,
+            gatherX: stageBox.width * xLane + spread - node.offsetLeft,
+            gatherY: stageBox.height * .39 + (row - 3.5) * (compact ? 15 : 20) + (lane === 1 ? -19 : 10) - node.offsetTop,
+            gatherTilt: (row - 3.5) * (compact ? 5 : 8) + (lane - 1) * 8,
+            drift,
+            sx: Math.min(target.offsetWidth / node.offsetWidth, target === tab ? .57 : 3),
+            sy: Math.min(target.offsetHeight / node.offsetHeight, target === tab ? .38 : 3),
+            ...timing, tilt: placement[2], tab: target === tab ? tab : null, lane, order: index,
           }];
         });
         needsLayout = false;
       }
       if (progress === previous) return;
 
-      const introGone = step(progress, 0.05, 0.27);
+      const introGone = step(progress, .09, .275);
       canvas.style.setProperty("--intro-opacity", String(1 - introGone));
-      canvas.style.setProperty("--intro-shift", `${-58 * introGone}px`);
-      canvas.style.setProperty("--dock-opacity", String(step(progress, 0.23, 0.53)));
+      canvas.style.setProperty("--intro-shift", `${-64 * introGone}px`);
+      canvas.style.setProperty("--dock-opacity", String(step(progress, .28, .48)));
+      canvas.style.setProperty("--motion-heading", String(step(progress, .37, .56)));
+      canvas.style.setProperty("--motion-mail", String(step(progress, .32, .54)));
+      canvas.style.setProperty("--motion-agenda", String(step(progress, .352, .566)));
+      canvas.style.setProperty("--motion-notes", String(step(progress, .385, .595)));
+      canvas.style.setProperty("--motion-light", String(step(progress, .20, .71)));
+      canvas.style.setProperty("--motion-complete", String(step(progress, .87, .98)));
       canvas.style.setProperty("--paper-progress", String(progress));
 
       let beats = 0;
-      for (const [index, flight] of flights.entries()) {
+      const counts = [0, 0, 0];
+      for (const flight of flights) {
+        const gather = step(progress, flight.lift, flight.gathered);
+        const liftArc = Math.sin(gather * Math.PI);
         const t = step(progress, flight.start, flight.end);
         const arc = Math.sin(t * Math.PI);
+        const gatherScale = .81 + (flight.order % 3) * .035;
         const docked = progress >= flight.end;
-        flight.node.dataset.docked = String(docked);
-        flight.node.dataset.moving = String(t > 0 && t < 1);
-        flight.slot.dataset.docked = String(docked);
-        flight.node.style.setProperty("--flight-x", `${flight.dx * t}px`);
-        flight.node.style.setProperty("--flight-y", `${flight.dy * t - arc * (48 + (index % 7) * 11)}px`);
-        flight.node.style.setProperty("--flight-tilt", `${flight.tilt * (1 - t) + arc * (index % 2 ? 8 : -8)}deg`);
-        flight.node.style.setProperty("--flight-turn", `${arc * (index % 2 ? 42 : -42)}deg`);
-        flight.node.style.setProperty("--flight-scale-x", String(1 + arc * 0.035 + (flight.sx - 1) * t));
-        flight.node.style.setProperty("--flight-scale-y", String(1 + arc * 0.035 + (flight.sy - 1) * t));
+        const moving = gather > 0 && !docked;
+        const wasMoving = flight.node.dataset.moving === "true";
+        if (docked) counts[flight.lane]++;
+        if ((flight.node.dataset.docked === "true") !== docked) flight.node.dataset.docked = String(docked);
+        if ((flight.slot.dataset.docked === "true") !== docked) flight.slot.dataset.docked = String(docked);
+        if (moving !== wasMoving) flight.node.dataset.moving = String(moving);
+        if (moving || wasMoving) {
+          flight.node.style.setProperty("--flight-x", `${flight.gatherX * gather + (flight.dx - flight.gatherX) * t
+            + (liftArc + arc * 2.1) * flight.drift}px`);
+          flight.node.style.setProperty("--flight-y", `${flight.gatherY * gather + (flight.dy - flight.gatherY) * t
+            - liftArc * 33 - arc * (48 + (flight.order % 7) * 12)}px`);
+          flight.node.style.setProperty("--flight-tilt", `${flight.tilt * (1 - gather) + flight.gatherTilt * (gather - t)
+            + (liftArc * .52 + arc) * flight.drift * .56}deg`);
+          flight.node.style.setProperty("--flight-turn", `${(liftArc * .8 - arc * 1.5) * flight.drift}deg`);
+          flight.node.style.setProperty("--flight-scale-x", String(1 + (gatherScale - 1) * gather + (flight.sx - gatherScale) * t + arc * .06));
+          flight.node.style.setProperty("--flight-scale-y", String(1 + (gatherScale - 1) * gather + (flight.sy - gatherScale) * t + arc * .06));
+        }
         if (previous >= 0 && previous < flight.end && docked && progress - previous < 0.3) {
-          if (audible.current && sound.current) tick(sound.current, beats++ * 0.027, index);
+          if (audible.current && sound.current) tick(sound.current, beats++ * 0.032, flight.order);
           flight.tab?.animate([
             { transform: "scale(1)" }, { transform: "scale(1.09)" }, { transform: "scale(1)" },
           ], { duration: 240, easing: "ease-out" });
         }
       }
-      for (const slot of staticSlots) slot.dataset.docked = String(progress >= 0.82);
-      const nowSorted = progress >= 0.27;
+      for (const slot of staticSlots) {
+        const docked = progress >= slot.end;
+        if ((slot.node.dataset.docked === "true") !== docked) slot.node.dataset.docked = String(docked);
+        if (docked) counts[slot.lane]++;
+      }
+      const count = counts.reduce((sum, value) => sum + value, 0);
+      if (count !== previousCount) {
+        if (progressText.current) progressText.current.textContent = `${count} / ${scattered.length} classés`;
+        previousCount = count;
+      }
+      const nowSorted = progress >= .275;
       if (nowSorted !== wasSorted) {
         wasSorted = nowSorted;
         setSorted(nowSorted);
       }
-      const nowSettled = progress >= 0.84;
+      const nowSettled = progress >= settledAt;
       if (nowSettled !== wasSettled) {
         wasSettled = nowSettled;
         setSettled(nowSettled);
@@ -226,7 +329,11 @@ export function PaperStory({ destination, signedIn }: { destination: string; sig
     }
     const queue = () => { if (active && !frame && !media.matches) frame = requestAnimationFrame(render); };
     const relayout = () => { needsLayout = true; previous = -1; queue(); };
-    const preference = () => { setReduced(media.matches); relayout(); };
+    const preference = () => {
+      if (media.matches) guidedScroll.current?.abort();
+      setReduced(media.matches);
+      relayout();
+    };
     const observer = new ResizeObserver(relayout);
     observer.observe(canvas);
     if (arrival.current) observer.observe(arrival.current);
@@ -251,8 +358,8 @@ export function PaperStory({ destination, signedIn }: { destination: string; sig
   }, []);
 
   return (
-    <section ref={track} className="paper-story" aria-labelledby="paper-title">
-      <span id="comment" className="paper-story-anchor" aria-hidden="true" />
+    <section ref={track} className="paper-story paper-motion-story" aria-labelledby="paper-title">
+      <span id="comment" ref={finish} className="paper-story-anchor" aria-hidden="true" />
       <div ref={stage} className="paper-stage">
         <div className="paper-hero-copy" inert={sorted && !reduced} aria-hidden={sorted && !reduced}>
           <h1 id="paper-title">Votre journée,<br /><em>en clair.</em></h1>
@@ -274,7 +381,7 @@ export function PaperStory({ destination, signedIn }: { destination: string; sig
           }} attachMobileTarget={(kind, node) => {
             if (node) mobileTargets.current.set(kind, node); else mobileTargets.current.delete(kind);
           }} />
-          <p className="paper-dock-caption">Aperçu illustratif</p>
+          <p className="paper-dock-caption"><span>Aperçu illustratif</span><span ref={progressText} className="paper-sort-count">0 / {scattered.length} classés</span></p>
         </div>
         <div className="paper-scatter" aria-hidden="true">
           {scattered.map((note, index) => {
@@ -295,7 +402,9 @@ export function PaperStory({ destination, signedIn }: { destination: string; sig
           })}
         </div>
         <div className="paper-stage-controls">
-          <a className="paper-scroll-cue" href={sorted || reduced ? "#fonctionnalites" : "#comment"}><Arrow down />{sorted || reduced ? "Découvrir les fonctions" : "Voir les post-it se ranger"}</a>
+          <a className="paper-scroll-cue" href={settled || reduced ? "#fonctionnalites" : "#comment"} onClick={followStory}>
+            <Arrow down />{settled || reduced ? "Découvrir les fonctions" : sorted ? "Voir le résultat" : "Voir les post-it se ranger"}
+          </a>
           {!reduced && <button className="paper-sound" type="button" onClick={() => void toggleSound()}
             aria-pressed={soundOn} disabled={soundError}>
             <span className="paper-sound-bars" aria-hidden="true"><i /><i /><i /><i /></span>

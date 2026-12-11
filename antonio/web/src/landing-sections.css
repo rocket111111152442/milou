@@ -5,6 +5,7 @@
   --story-paper: #fcfbf8;
   --story-line: #12234221;
   --story-radius: 26px;
+  --story-ease: cubic-bezier(.16, 1, .3, 1);
   color-scheme: light;
   color: var(--story-ink);
   background: var(--story-paper);
@@ -239,8 +240,19 @@
 .landing-story-connect-row > small[data-ready] { background: #e5f6eb; color: #215c43; }
 
 .landing-story-pricing {
-  background: radial-gradient(ellipse at 9% 106%, #e6f5ffbd, transparent 56%), radial-gradient(ellipse at 95% 2%, #f0e6ffca, transparent 55%), #f3f5ff;
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  background: #f3f5ff;
   border-block: 1px solid var(--story-line);
+}
+
+.landing-story-pricing-light {
+  position: absolute;
+  z-index: -1;
+  inset: -60px 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 8% 96%, #dcefff, transparent 56%), radial-gradient(ellipse at 92% 8%, #ebdaff, transparent 56%);
 }
 
 .landing-story-center { margin-inline: auto; text-align: center; }
@@ -276,11 +288,129 @@
 .landing-story-faq-list details:first-child { border-top: 1px solid var(--story-line); }
 .landing-story-faq-list summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 62px; padding: 12px 0; list-style: none; font-size: 16px; font-weight: 700; line-height: 1.4; cursor: pointer; }
 .landing-story-faq-list summary::-webkit-details-marker { display: none; }
-.landing-story-faq-list summary > span { display: grid; flex: 0 0 29px; width: 29px; height: 29px; place-items: center; background: #eaf0ff; color: var(--story-blue); border-radius: 50%; line-height: 1; font-size: 20px; font-weight: 500; transition: transform 180ms ease; }
-.landing-story-faq-list details[open] summary > span { transform: rotate(45deg); }
+.landing-story-faq-list summary > span { display: grid; flex: 0 0 29px; width: 29px; height: 29px; place-items: center; background: #eaf0ff; color: var(--story-blue); border-radius: 50%; line-height: 1; font-size: 20px; font-weight: 500; transition: transform .6s var(--story-ease), color .35s ease, background-color .35s ease; }
+.landing-story-faq-list details[open] summary > span { transform: rotate(45deg); color: #fff; background: var(--story-blue); }
 .landing-story .landing-story-faq-list details > p { padding: 0 35px 17px 0; color: var(--story-muted); font-size: 15px; line-height: 1.55; }
 
 .landing-story :is(summary, a):focus-visible { outline: 2px solid var(--story-blue); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes landing-story-arrive {
+    from {
+      opacity: var(--story-from-opacity, .82);
+      translate: var(--story-from-x, 0px) var(--story-from-y, 30px);
+      rotate: var(--story-from-turn, 0deg);
+      scale: var(--story-from-scale, 1);
+    }
+    to { opacity: 1; translate: none; rotate: none; scale: none; }
+  }
+
+  @keyframes landing-story-underline {
+    from { background-size: 0 .24em; }
+    to { background-size: 100% .24em; }
+  }
+
+  @keyframes landing-story-selection {
+    0% { box-shadow: 0 0 0 0 #9167e75b; }
+    100% { box-shadow: 0 0 0 8px #9167e700; }
+  }
+
+  .landing-story-heading[data-story-visible] > :is(h2, p, .landing-story-text-link),
+  .landing-story-tile[data-story-visible],
+  .landing-story-mail-art[data-story-visible] :is(.landing-story-mail-card, .landing-story-draft-card, .landing-story-draft-card > span),
+  .landing-story-calendar-art[data-story-visible] :is(.landing-story-calendar-card, .landing-story-week > div, .landing-story-cal-event),
+  .landing-story-preferences[data-story-visible] > span,
+  .landing-story-rules-card[data-story-visible] > span,
+  .landing-story-connect-list[data-story-visible] > .landing-story-connect-row,
+  .landing-story-plan[data-story-visible],
+  .landing-story-trust-grid[data-story-visible] > div,
+  .landing-story-faq-list[data-story-visible] > details,
+  .landing-story-faq-list details[open] > p {
+    animation: landing-story-arrive var(--story-duration, 1.25s) var(--story-ease) var(--story-delay, 0s) both;
+  }
+
+  .landing-story-heading[data-story-visible] > p { --story-delay: .14s; --story-from-y: 14px; }
+  .landing-story-heading[data-story-visible] > .landing-story-text-link { --story-delay: .26s; --story-from-y: 10px; }
+  .landing-story-heading[data-story-visible] h2 em {
+    background-image: linear-gradient(100deg, #d9e7ff, #e9dbff);
+    background-position: left 93%;
+    background-repeat: no-repeat;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    animation: landing-story-underline 1.15s var(--story-ease) .28s both;
+  }
+
+  .landing-story-tile {
+    --story-from-y: 44px;
+    --story-from-scale: .98;
+    --story-duration: 1.45s;
+  }
+
+  .landing-story-tile:is(.landing-story-calendar, .landing-story-rules) { --story-delay: .12s; }
+
+  .landing-story-mail-art :is(.landing-story-mail-card, .landing-story-draft-card),
+  .landing-story-calendar-art .landing-story-calendar-card {
+    --story-from-opacity: 0;
+    --story-from-scale: .86;
+    --story-duration: 1.4s;
+  }
+
+  .landing-story-mail-art .landing-story-mail-card { --story-from-x: -21%; --story-from-y: 28px; --story-from-turn: -14deg; }
+  .landing-story-mail-art .landing-story-draft-card { --story-from-x: 24%; --story-from-y: 40px; --story-from-turn: 13deg; --story-delay: .31s; }
+  .landing-story-mail-art .landing-story-draft-card > span { --story-from-opacity: .2; --story-from-x: 0px; --story-from-y: 7px; --story-from-turn: 0deg; --story-from-scale: .8; --story-duration: .85s; --story-delay: .76s; }
+
+  .landing-story-calendar-art .landing-story-calendar-card { --story-from-y: 45px; --story-from-turn: 10deg; }
+  .landing-story-calendar-art .landing-story-week > div { --story-from-opacity: .15; --story-from-y: 13px; --story-from-turn: 0deg; --story-from-scale: .93; --story-duration: .85s; --story-delay: calc(.28s + var(--story-index, 0) * .075s); }
+  .landing-story-calendar-art .landing-story-week > div:nth-child(2) { --story-index: 1; }
+  .landing-story-calendar-art .landing-story-week > div:nth-child(3) { --story-index: 2; }
+  .landing-story-calendar-art .landing-story-week > div:nth-child(4) { --story-index: 3; }
+  .landing-story-calendar-art .landing-story-week > div:nth-child(5) { --story-index: 4; }
+  .landing-story-calendar-art[data-story-visible] .landing-story-week > div[data-highlight] {
+    animation: landing-story-arrive var(--story-duration) var(--story-ease) var(--story-delay) both, landing-story-selection .8s ease-out .77s both;
+  }
+  .landing-story-cal-event { --story-from-opacity: .05; --story-from-x: 20px; --story-from-y: 11px; --story-from-turn: 0deg; --story-from-scale: .94; --story-duration: 1s; --story-delay: .73s; }
+
+  .landing-story-preferences > span, .landing-story-rules-card > span { --story-from-opacity: .25; --story-from-y: 21px; --story-from-turn: -5deg; --story-from-scale: .93; }
+  .landing-story-preferences > span:nth-child(2), .landing-story-rules-card > span:nth-child(2) { --story-delay: .22s; --story-from-turn: 5deg; }
+  .landing-story-preferences > span:nth-child(3) { --story-delay: .44s; --story-from-turn: -7deg; }
+
+  [data-story-art]:not([data-story-visible]) > :is(.landing-story-mail-card, .landing-story-draft-card, .landing-story-calendar-card, span) { opacity: 0; }
+
+  .landing-story-connect-row, .landing-story-faq-list details {
+    --story-from-x: 32px;
+    --story-from-y: 16px;
+    --story-delay: calc(var(--story-index, 0) * .13s);
+  }
+
+  .landing-story-connect-list[data-story-visible] .landing-story-app-mark {
+    --story-from-opacity: .65;
+    --story-from-x: 0px;
+    --story-from-y: 0px;
+    --story-from-scale: .72;
+    --story-from-turn: -19deg;
+    animation: landing-story-arrive 1.05s var(--story-ease) calc(var(--story-delay) + .15s) both;
+  }
+
+  .landing-story-connect-row:nth-child(2), .landing-story-faq-list details:nth-child(2) { --story-index: 1; }
+  .landing-story-connect-row:nth-child(3), .landing-story-faq-list details:nth-child(3) { --story-index: 2; }
+  .landing-story-connect-row:nth-child(4), .landing-story-faq-list details:nth-child(4) { --story-index: 3; }
+  .landing-story-faq-list details:nth-child(5) { --story-index: 4; }
+
+  .landing-story-plan, .landing-story-trust-grid > div {
+    --story-from-y: 46px;
+    --story-from-turn: -3deg;
+    --story-from-scale: .965;
+    --story-duration: 1.45s;
+  }
+
+  .landing-story-plan-pro, .landing-story-trust-grid > div:nth-child(2) { --story-delay: .16s; --story-from-turn: 0deg; }
+  .landing-story-plan-business, .landing-story-trust-grid > div:nth-child(3) { --story-delay: .32s; --story-from-turn: 3deg; }
+
+  .landing-story-faq-list details[open] > p { --story-from-opacity: .58; --story-from-x: 0px; --story-from-y: -8px; --story-duration: .65s; --story-delay: 0s; }
+
+  .landing-story :is(.landing-story-plan, .landing-story-faq-list details):focus-within,
+  .landing-story .landing-story-text-link:focus-visible { animation: none; }
+}
 
 @media (max-width: 850px) {
   .landing-story-mail, .landing-story-calendar, .landing-story-profile, .landing-story-rules { grid-column: span 6; }

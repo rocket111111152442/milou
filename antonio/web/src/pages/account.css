@@ -466,6 +466,27 @@
   .wav-account-story { padding-inline: 18px; }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .wav-account-story-copy,
+  .wav-account-board,
+  .wav-account-intro,
+  .wav-account-field,
+  .wav-account-form .wav-account-submit {
+    animation: wav-account-arrive .92s cubic-bezier(.22,.74,.24,1) both;
+  }
+  .wav-account-board { animation-duration: 1.35s; animation-delay: .14s; }
+  .wav-account-field:nth-child(1) { animation-delay: .08s; }
+  .wav-account-field:nth-child(2) { animation-delay: .15s; }
+  .wav-account-field:nth-child(3) { animation-delay: .22s; }
+  .wav-account-field:nth-child(4) { animation-delay: .29s; }
+  .wav-account-field:nth-child(5), .wav-account-form .wav-account-submit { animation-delay: .36s; }
+  .wav-account-form:focus-within :is(.wav-account-field, .wav-account-submit) { animation: none; }
+  @keyframes wav-account-arrive {
+    from { opacity: .65; translate: 0 13px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wav-account-page *,
   .wav-account-page *::before,

@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { useRef, type ReactNode } from "react";
+import { motion, useInView, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { Link } from "react-router-dom";
 import { OFFERS } from "@antonio/shared";
 import { Icon } from "../components/Icons";
@@ -35,15 +35,12 @@ const faq = [
   { question: "Comment gérer mes accès et mes données ?", answer: "Dans votre espace, vous pouvez modifier les préférences de l’assistant, déconnecter vos outils, exporter vos données ou supprimer votre compte." },
 ] as const;
 
-function Entrance({ children, className }: { children: ReactNode; className?: string }) {
-  const reducedMotion = useReducedMotion();
-  return <motion.div
-    className={className}
-    initial={reducedMotion ? false : { opacity: 0, y: 18 }}
-    whileInView={{ opacity: 1, y: 0 }}
-    viewport={{ once: true, amount: 0.12 }}
-    transition={{ duration: reducedMotion ? 0 : 0.55, ease: [0.22, 1, 0.36, 1] }}
-  >{children}</motion.div>;
+function Entrance({ children, className, decorative }: { children: ReactNode; className: string; decorative?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const visible = useInView(ref, { once: true, amount: decorative ? 0.24 : 0.12 });
+  return <div ref={ref} className={className} aria-hidden={decorative || undefined} data-story-art={decorative ? "true" : undefined} data-story-visible={visible ? "true" : undefined}>
+    {children}
+  </div>;
 }
 
 function Features() {
@@ -59,7 +56,7 @@ function Features() {
           <h3>Vos réponses commencent ici.</h3>
           <p>Repérez les demandes importantes. Waverti prépare des brouillons avec votre ton, prêts à relire.</p>
         </div>
-        <div className="landing-story-mail-art" aria-hidden="true">
+        <Entrance className="landing-story-mail-art" decorative>
           <div className="landing-story-mail-card">
             <div className="landing-story-mail-head"><span className="landing-story-avatar">SM</span><span><b>Sophie Martin</b><small>Un créneau pour jeudi ?</small></span><time>08:42</time></div>
           </div>
@@ -68,7 +65,7 @@ function Features() {
             <p>Bonjour Sophie,<br />Jeudi à 14 h, cela vous conviendrait&nbsp;?</p>
             <span><Icon.Check /> Votre validation</span>
           </div>
-        </div>
+        </Entrance>
       </Entrance>
       <Entrance className="landing-story-tile landing-story-calendar">
         <div className="landing-story-tile-copy">
@@ -76,11 +73,13 @@ function Features() {
           <h3>Trouvez le bon moment.</h3>
           <p>Retrouvez votre programme et préparez des créneaux selon vos disponibilités.</p>
         </div>
-        <div className="landing-story-calendar-card" aria-hidden="true">
-          <div className="landing-story-cal-head"><b>Cette semaine</b><span>‹ &nbsp; ›</span></div>
-          <div className="landing-story-week">{week.map(({ day, date }) => <div key={date} data-highlight={day === "Jeu" ? "true" : undefined}><span>{day}</span><b>{date}</b></div>)}</div>
-          <div className="landing-story-cal-event"><span /> <b>14 h</b> Point avec Sophie</div>
-        </div>
+        <Entrance className="landing-story-calendar-art" decorative>
+          <div className="landing-story-calendar-card">
+            <div className="landing-story-cal-head"><b>Cette semaine</b><span>‹ &nbsp; ›</span></div>
+            <div className="landing-story-week">{week.map(({ day, date }) => <div key={date} data-highlight={day === "Jeu" ? "true" : undefined}><span>{day}</span><b>{date}</b></div>)}</div>
+            <div className="landing-story-cal-event"><span /> <b>14 h</b> Point avec Sophie</div>
+          </div>
+        </Entrance>
       </Entrance>
       <Entrance className="landing-story-tile landing-story-profile">
         <div className="landing-story-tile-copy">
@@ -88,9 +87,9 @@ function Features() {
           <h3>À votre manière.</h3>
           <p>Donnez-lui un prénom, précisez vos horaires et choisissez le ton qui vous ressemble.</p>
         </div>
-        <div className="landing-story-preferences" aria-hidden="true">
+        <Entrance className="landing-story-preferences" decorative>
           <span><Icon.Check /> Pro avec mes clients</span><span><Icon.Check /> Concis avec moi</span><span><Icon.Check /> Rendez-vous après 9 h</span>
-        </div>
+        </Entrance>
       </Entrance>
       <Entrance className="landing-story-tile landing-story-rules">
         <div className="landing-story-tile-copy">
@@ -98,10 +97,10 @@ function Features() {
           <h3>Vous gardez le dernier mot.</h3>
           <p>Validez les actions importantes et choisissez les règles pour automatiser celles qui se répètent.</p>
         </div>
-        <div className="landing-story-rules-card" aria-hidden="true">
+        <Entrance className="landing-story-rules-card" decorative>
           <span><Icon.Edit /> Préparer le brouillon <b>Autorisé</b></span>
           <span><Icon.Send /> Envoyer la réponse <b>À valider</b></span>
-        </div>
+        </Entrance>
       </Entrance>
     </div>
   </section>;
@@ -136,7 +135,12 @@ function Connections({ services, isSignedIn }: { services?: Services; isSignedIn
 }
 
 function Pricing({ billingEnabled, isSignedIn }: { billingEnabled: boolean; isSignedIn: boolean }) {
-  return <section id="tarifs" className="landing-story-pricing" aria-labelledby="landing-pricing-title">
+  const section = useRef<HTMLElement>(null);
+  const reducedMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: section, offset: ["start end", "end start"] });
+  const light = useTransform(scrollYProgress, [0, 1], [-54, 54]);
+  return <section ref={section} id="tarifs" className="landing-story-pricing" aria-labelledby="landing-pricing-title">
+    <motion.div aria-hidden="true" className="landing-story-pricing-light" style={{ y: reducedMotion ? 0 : light }} />
     <div className="landing-story-section">
       <Entrance className="landing-story-heading landing-story-center">
         <h2 id="landing-pricing-title">Une offre <em>à votre rythme.</em></h2>

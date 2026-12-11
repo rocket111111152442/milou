@@ -4,7 +4,9 @@ import { Link, useLocation } from "react-router-dom";
 import { BrandMark } from "../components/Shell";
 import { FilmButton } from "../components/Film";
 import { Icon } from "../components/Icons";
+import { LandingFilm } from "../components/LandingFilm";
 import { PaperStory } from "../components/PaperStory";
+import { motion, useReducedMotion, useScroll, useSpring } from "motion/react";
 import { api } from "../lib/api";
 import { useMe } from "../lib/app-state";
 import { LandingSections } from "./LandingSections";
@@ -42,6 +44,9 @@ export function LandingPage() {
   const me = useMe();
   const status = usePublicStatus();
   const { hash } = useLocation();
+  const reducedMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll();
+  const pageProgress = useSpring(scrollYProgress, { stiffness: 100, damping: 28, restDelta: 0.001 });
   const [menu, setMenu] = useState(false);
   const signedIn = Boolean(me.data);
   const destination = signedIn ? "/app" : "/inscription";
@@ -82,24 +87,17 @@ export function LandingPage() {
           </button>
         </div>
       </div>
+      {!reducedMotion && <motion.div className="paper-page-progress" aria-hidden="true" style={{ scaleX: pageProgress }} />}
     </header>
     <main id="contenu">
       <PaperStory destination={destination} signedIn={signedIn} />
       <LandingSections billingEnabled={Boolean(status.data?.billingEnabled)} isSignedIn={signedIn} services={status.data?.services} />
-      <section id="demonstration" className="paper-film-section" aria-labelledby="paper-film-title">
-        <div className="paper-film-copy">
-          <span className="paper-film-duration">Le film · 49 s</span>
-          <h2 id="paper-film-title">Une journée<br />avec Waverti.</h2>
-          <p>D’une boîte qui déborde à une journée bien rangée.</p>
-          <FilmButton className="paper-btn paper-btn-video"><span className="paper-play" aria-hidden="true">▶</span>Voir le film</FilmButton>
-        </div>
-        <FilmButton className="paper-film-card" aria-label="Voir le film Waverti">
-          <img src="/waverti-film-poster.webp" width="1280" height="720" alt="" loading="lazy" decoding="async" />
-          <span className="paper-film-card-play" aria-hidden="true">▶</span>
-        </FilmButton>
-      </section>
+      <LandingFilm />
     </main>
-    <footer className="paper-footer">
+    <motion.footer className="paper-footer"
+      initial={reducedMotion ? false : { y: 19, opacity: 0.7 }}
+      whileInView={{ y: 0, opacity: 1 }} viewport={{ once: true, amount: 0.35 }}
+      transition={reducedMotion ? { duration: 0 } : { duration: 1.05, ease: [0.22, 1, 0.36, 1] }}>
       <div><Brand /><p>Votre journée, en clair.</p></div>
       <nav aria-label="Liens de pied de page">
         <a href="#fonctionnalites">Fonctionnalités</a>
@@ -109,6 +107,6 @@ export function LandingPage() {
         <FilmButton>Revoir le film</FilmButton>
       </nav>
       <span>© {new Date().getFullYear()} Waverti</span>
-    </footer>
+    </motion.footer>
   </div>;
 }

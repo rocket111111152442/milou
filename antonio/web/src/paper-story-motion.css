@@ -1,0 +1,121 @@
+.paper-story.paper-motion-story {
+  --paper-motion-distance: clamp(1140px, 227svh, 2420px);
+  height: calc(var(--paper-scene-height) + var(--paper-motion-distance));
+}
+
+.paper-motion-story .paper-stage::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  opacity: var(--motion-light, 0);
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 24% 70%, #e7deff 0%, transparent 37%),
+    radial-gradient(ellipse at 52% 73%, #deefff 0%, transparent 38%),
+    radial-gradient(ellipse at 79% 72%, #fff1d8 0%, transparent 37%),
+    linear-gradient(160deg, #fbfcff, #fffcf5);
+  content: "";
+}
+
+.paper-motion-story .paper-flight .paper-card-surface {
+  animation-name: paper-motion-drop;
+  animation-duration: 1.06s;
+}
+
+@keyframes paper-motion-drop {
+  from { opacity: 0; transform: translate3d(0, -33px, 64px) rotateX(-26deg) scale(.92); }
+  57% { opacity: .96; transform: translate3d(0, 3px, 13px) rotateX(6deg) scale(1.015); }
+  to { opacity: 1; transform: none; }
+}
+
+.paper-motion-story .paper-arrival-heading {
+  opacity: var(--motion-heading, 0);
+  transform: translateY(calc((1 - var(--motion-heading, 0)) * 27px));
+}
+
+.paper-motion-story .paper-phones-devices {
+  perspective: 1100px;
+}
+
+.paper-motion-story .paper-phone-mail {
+  --phone-reveal: var(--motion-mail, 0);
+  --phone-swing: 19deg;
+  --phone-tilt: -9deg;
+  --phone-shift: -39px;
+}
+
+.paper-motion-story .paper-phone-agenda {
+  --phone-reveal: var(--motion-agenda, 0);
+  --phone-swing: -5deg;
+  --phone-tilt: 0deg;
+  --phone-shift: 0px;
+}
+
+.paper-motion-story .paper-phone-notes {
+  --phone-reveal: var(--motion-notes, 0);
+  --phone-swing: -18deg;
+  --phone-tilt: 8deg;
+  --phone-shift: 39px;
+}
+
+.paper-motion-story .paper-phone {
+  --phone-remaining: calc(1 - var(--phone-reveal));
+  opacity: var(--phone-reveal);
+  transform:
+    translate3d(calc(var(--phone-remaining) * var(--phone-shift)), calc(var(--phone-remaining) * 88px), calc(var(--phone-remaining) * -80px))
+    rotateX(calc(var(--phone-remaining) * 9deg))
+    rotateY(calc(var(--phone-remaining) * var(--phone-swing)))
+    rotateZ(calc(var(--phone-remaining) * var(--phone-tilt)))
+    scale(calc(.88 + .12 * var(--phone-reveal)));
+}
+
+.paper-motion-story .paper-phone-switch {
+  opacity: var(--motion-notes, 0);
+}
+
+.paper-motion-story .paper-dock-caption {
+  display: flex;
+  min-height: 19px;
+  align-items: center;
+  gap: 8px;
+  opacity: var(--motion-heading, 0);
+}
+
+.paper-motion-story .paper-sort-count {
+  min-width: 8ch;
+  padding: 1px 6px;
+  border: 1px solid #daddeb;
+  border-radius: 6px;
+  color: #3a507e;
+  background: #ffffffbb;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.paper-motion-story .paper-stage-progress {
+  height: 4px;
+  background: #e7e8f5;
+}
+
+.paper-motion-story .paper-stage-progress i {
+  background: linear-gradient(90deg, #7654d9, #4b6fe0 53%, #379ee0);
+}
+
+@media (max-width: 700px) {
+  .paper-story.paper-motion-story {
+    --paper-motion-distance: clamp(760px, 150svh, 1380px);
+  }
+
+  .paper-motion-story .paper-phone-mail { --phone-shift: -17px; --phone-tilt: -4deg; --phone-swing: 8deg; }
+  .paper-motion-story .paper-phone-notes { --phone-shift: 17px; --phone-tilt: 4deg; --phone-swing: -8deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paper-story.paper-motion-story { height: auto; }
+  .paper-motion-story .paper-arrival-heading,
+  .paper-motion-story .paper-phone,
+  .paper-motion-story .paper-phone-switch,
+  .paper-motion-story .paper-dock-caption { opacity: 1; transform: none; }
+  .paper-motion-story .paper-sort-count { display: none; }
+}
